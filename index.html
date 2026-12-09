@@ -678,10 +678,20 @@
     ['Ияр','Ияри']
   ];
 
+  // The in-game tournament day rolls over at ~02:00 UTC, not at each player's own
+  // local midnight - so for timezones ahead of UTC+2 (Kyiv included) the in-game
+  // day keeps running for a few hours after the player's own clock passes 00:00.
+  // Shift "now" back by the reset hour before reading its weekday so ПН..ПТ here
+  // switches at the same real moment the game switches, not at local midnight.
+  const TOURNEY_RESET_UTC_HOUR = 2;
+  function tourneyNow(){
+    return new Date(Date.now() - TOURNEY_RESET_UTC_HOUR*3600*1000);
+  }
+
   function currentDayKey(){
-    // JS getDay(): 0=Sun,1=Mon..6=Sat. Game week is Mon-Fri; weekends fall back to Monday.
+    // getUTCDay() of the shifted instant: 0=Sun,1=Mon..6=Sat. Game week is Mon-Fri; weekends fall back to Monday.
     const map = {1:'ПН',2:'ВТ',3:'СР',4:'ЧТ',5:'ПТ'};
-    return map[new Date().getDay()] || 'ПН';
+    return map[tourneyNow().getUTCDay()] || 'ПН';
   }
 
   let state = { wk:'A', day: currentDayKey(), acc: accounts.length ? accounts[0].id : null };
@@ -1403,10 +1413,10 @@
     const el = document.getElementById('todayTab');
     if(!el) return;
     const idx = DAYS.findIndex(([val]) => val === state.day);
-    const d = new Date();
-    const jsDay = d.getDay(); // 0=Sun..6=Sat
+    const d = tourneyNow();
+    const jsDay = d.getUTCDay(); // 0=Sun..6=Sat, in the tournament's own day frame
     const mondayOffset = jsDay===0 ? -6 : 1 - jsDay;
-    d.setDate(d.getDate() + mondayOffset + (idx<0 ? 0 : idx));
+    d.setUTCDate(d.getUTCDate() + mondayOffset + (idx<0 ? 0 : idx));
     const text = d.toLocaleDateString('ru-RU', {day:'numeric', month:'long'});
     el.textContent = text.charAt(0).toUpperCase() + text.slice(1);
   }
