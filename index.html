@@ -699,6 +699,17 @@
   }
 
   // ---------- Data layer ----------
+  // A single target can't yield more than 50 points - this is the same cap shown
+  // next to every combo as the little "50" chips. Anything entered above that is
+  // a typo (fat-fingered digit), not a real result, so it must never be trusted
+  // for "best known defense" picks regardless of where it came from (a manual
+  // correction, an excluded-then-reincluded override, or a freshly added record).
+  const MAX_PER_TARGET = 50;
+  function numsPlausible(nums){
+    return Array.isArray(nums) && nums.length>0 &&
+      nums.every(n => Number.isFinite(n) && n>=0 && n<=MAX_PER_TARGET);
+  }
+
   function effectiveSeed(){
     return SEED.map(r=>{
       const o = overrides[r.id];
@@ -708,7 +719,7 @@
       const total = nums.reduce((a,b)=>a+b,0);
       const excluded = !!o.excluded;
       return Object.assign({}, r, {
-        combo, nums, total, sumOk:true, valid: excluded ? false : true,
+        combo, nums, total, sumOk:true, valid: excluded ? false : numsPlausible(nums),
         overridden:true, excluded
       });
     });
@@ -1059,12 +1070,17 @@
         const combo = document.getElementById(id+'_combo').value.trim();
         const vals = inputs.map(inp=>parseFloat(inp.value)||0);
         if(!combo){ alert('Укажите комбинацию титанов.'); return; }
+        const badVal = vals.find(v => v > MAX_PER_TARGET);
+        if(badVal !== undefined){
+          alert('За одну цель нельзя набрать больше '+MAX_PER_TARGET+' очков, а тут указано '+badVal+'. Проверьте числа.');
+          return;
+        }
         if(vals.every(v=>v===0)){ if(!confirm('Все очки = 0. Сохранить всё равно?')) return; }
         const total = vals.reduce((a,b)=>a+b,0);
         const ts = Date.now();
         const rec = {
           id:'user_'+ts, acc: a.id, wk: state.wk, st, day: state.day, combo,
-          nums: vals, total, sumOk:true, valid:true, road:null, sugg:false,
+          nums: vals, total, sumOk:true, valid:numsPlausible(vals), road:null, sugg:false,
           raw:'Добавлено вручную', isUser:true, ts
         };
         userRecords.push(rec);
@@ -1172,6 +1188,11 @@
       const combo = comboInp.value.trim();
       const nums = numsInp.value.split(/[^\d]+/).filter(Boolean).map(Number);
       if(!combo || !nums.length){ alert('Заполните комбинацию и очки.'); return; }
+      const bad = nums.find(n => n > MAX_PER_TARGET);
+      if(bad !== undefined){
+        alert('За одну цель нельзя набрать больше '+MAX_PER_TARGET+' очков, а тут указано '+bad+'. Похоже на опечатку - проверьте числа и введите ещё раз.');
+        return;
+      }
       onSave(combo, nums);
     });
     trEl.querySelector('[data-act="cancel-edit"]').addEventListener('click', ()=>{
@@ -1185,7 +1206,7 @@
     if(r.isUser){
       const idx = userRecords.findIndex(x=>x.id===r.id);
       if(idx>-1){
-        userRecords[idx] = Object.assign({}, userRecords[idx], {combo, nums, total, sumOk:true, valid:true});
+        userRecords[idx] = Object.assign({}, userRecords[idx], {combo, nums, total, sumOk:true, valid:numsPlausible(nums)});
         saveJSON(LS_KEY, userRecords, r.acc);
       }
     } else {
@@ -1257,6 +1278,7 @@
       const flags = [];
       if(!r.sumOk) flags.push('<span class="flag warn">сумма не сходится</span>');
       if(r.overridden) flags.push(r.excluded ? '<span class="flag warn">исключено</span>' : '<span class="flag good">исправлено</span>');
+      if(r.overridden && !r.excluded && !numsPlausible(r.nums)) flags.push('<span class="flag warn" title="За одну цель нельзя набрать больше '+MAX_PER_TARGET+' очков - похоже на опечатку">не учитывается в подборе лучшей защиты</span>');
       if(r.isUser) flags.push('<span class="flag source">вы</span>');
       const actions = [];
       if(canEdit(r.acc)){
@@ -1332,7 +1354,8 @@
         return `<tr data-id="${r.id}" class="edit-active">${editFormHtml(r)}</tr>`;
       }
       const raw = seedById[r.id];
-      const status = r.overridden ? (r.excluded ? '<span class="flag warn">исключено</span>' : '<span class="flag good">исправлено</span>') : '<span class="flag warn">не исправлено</span>';
+      let status = r.overridden ? (r.excluded ? '<span class="flag warn">исключено</span>' : '<span class="flag good">исправлено</span>') : '<span class="flag warn">не исправлено</span>';
+      if(r.overridden && !r.excluded && !numsPlausible(r.nums)) status += ' <span class="flag warn" title="За одну цель нельзя набрать больше '+MAX_PER_TARGET+' очков - похоже на опечатку">не учитывается в подборе</span>';
       const actions = canEdit(r.acc) ? [
         `<button class="act-btn edit" data-act="edit" data-id="${r.id}">✎ исправить</button>`,
         `<button class="act-btn del" data-act="exclude" data-id="${r.id}">${r.excluded?'вернуть':'исключить'}</button>`
@@ -1362,6 +1385,7 @@
     renderHistory();
     renderQuality();
     renderLegend();
+    updateTodayTabDate();
   }
 
   ['fAcc','fWk','fSt','fDay','fMismatch','fMine'].forEach(id=>{
@@ -1372,14 +1396,20 @@
   renderAll();
   renderAccPanel();
 
-  // "today" tab shows the actual current date rather than the word "Сегодня"
-  (function setTodayTabDate(){
+  // "today" tab shows the actual calendar date for whichever day (ПН..ПТ) is
+  // currently selected, not just literally today's date - otherwise switching
+  // to e.g. ЧТ while the tab still says the real-world "today" date is confusing.
+  function updateTodayTabDate(){
     const el = document.getElementById('todayTab');
     if(!el) return;
+    const idx = DAYS.findIndex(([val]) => val === state.day);
     const d = new Date();
+    const jsDay = d.getDay(); // 0=Sun..6=Sat
+    const mondayOffset = jsDay===0 ? -6 : 1 - jsDay;
+    d.setDate(d.getDate() + mondayOffset + (idx<0 ? 0 : idx));
     const text = d.toLocaleDateString('ru-RU', {day:'numeric', month:'long'});
     el.textContent = text.charAt(0).toUpperCase() + text.slice(1);
-  })();
+  }
   syncPill(tabsEl);
 
   // First paint is instant from whatever was in localStorage (works offline,
