@@ -153,7 +153,20 @@
   .input-block label{display:block; font-size:12px; color:var(--text-secondary); margin-bottom:3px;}
   .input-block input[type=text]{width:100%; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface-1); color:var(--text-primary); font-size:13px; margin-bottom:8px;}
   .num-row{display:flex; gap:6px; margin-bottom:8px;}
-  .num-row input{width:100%; padding:7px 4px; text-align:center; border:1px solid var(--border); border-radius:8px; background:var(--surface-1); color:var(--text-primary); font-variant-numeric:tabular-nums; font-size:13px;}
+  .num-stepper{position:relative; flex:1 1 0; display:flex; min-width:0;}
+  .num-stepper input{width:100%; padding:7px 24px 7px 4px; text-align:center; border:1px solid var(--border); border-radius:8px; background:var(--surface-1); color:var(--text-primary); font-variant-numeric:tabular-nums; font-size:13px;
+    -moz-appearance:textfield; appearance:textfield;}
+  .num-stepper input::-webkit-outer-spin-button, .num-stepper input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
+  .num-stepper-btns{position:absolute; right:3px; top:3px; bottom:3px; width:18px; display:flex; flex-direction:column; gap:2px;}
+  .num-step{flex:1 1 0; min-height:0; border:none; border-radius:4px; background:var(--chip); color:var(--text-secondary); padding:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; position:relative;
+    transition:background var(--m-in) var(--ease), color var(--m-in) var(--ease), transform var(--m-press) var(--ease);}
+  .num-step::before{content:''; width:0; height:0; border-left:3.5px solid transparent; border-right:3.5px solid transparent;}
+  .num-step-up::before{border-bottom:4px solid currentColor; margin-bottom:1px;}
+  .num-step-down::before{border-top:4px solid currentColor; margin-top:1px;}
+  .num-step:hover:not(:disabled){background:var(--accent); color:#fff;}
+  .num-step:active:not(:disabled){transform:scale(.88);}
+  .num-step:disabled{opacity:.35; cursor:default;}
   .computed{display:flex; justify-content:space-between; align-items:center; font-size:13px; margin-bottom:10px;}
   .computed .val{font-weight:700; font-variant-numeric:tabular-nums;}
   .save-btn{width:100%; padding:9px 10px; border:none; border-radius:var(--r-sm); background:var(--accent); color:#fff; font-weight:700; font-size:13px; cursor:pointer;
@@ -237,7 +250,7 @@
     .total{font-size:17px;}
     .acc-head{font-size:15px;}
     .num-row{flex-wrap:wrap;}
-    .num-row input{min-width:36px; flex:1 1 36px;}
+    .num-stepper{min-width:44px; flex:1 1 44px;}
     .filters{gap:6px;}
     .filters select, .filters input{font-size:12px; padding:5px 7px;}
     table{font-size:11.5px;}
@@ -992,7 +1005,13 @@
     const dis = mine ? '' : 'disabled';
     let numInputs = '';
     for(let i=0;i<n;i++){
-      numInputs += `<input type="number" min="0" max="999" class="pt-input" id="${id}_n${i}" ${dis}>`;
+      numInputs += `<span class="num-stepper">
+        <input type="number" inputmode="numeric" min="0" max="${MAX_PER_TARGET}" class="pt-input" id="${id}_n${i}" ${dis}>
+        <span class="num-stepper-btns">
+          <button type="button" class="num-step num-step-up" data-target="${id}_n${i}" aria-label="Увеличить" tabindex="-1" ${dis}></button>
+          <button type="button" class="num-step num-step-down" data-target="${id}_n${i}" aria-label="Уменьшить" tabindex="-1" ${dis}></button>
+        </span>
+      </span>`;
     }
     const readonlyNote = mine ? '' : '<p class="empty" style="margin-top:6px;">👁 только просмотр - это не ваш аккаунт</p>';
     return `
@@ -1046,8 +1065,40 @@
         const vals = inputs.map(inp=>parseFloat(inp.value)||0);
         sumEl.textContent = vals.reduce((a,b)=>a+b,0);
       }
-      inputs.forEach(inp=>inp.addEventListener('input', recompute));
+      // Keep every per-target box inside the real 0-50 range as the person types
+      // or uses the stepper arrows, instead of only catching an out-of-range
+      // value later at save time.
+      function clampInput(inp){
+        if(inp.value==='') return;
+        let v = parseFloat(inp.value);
+        if(!Number.isFinite(v)) return;
+        v = Math.max(0, Math.min(MAX_PER_TARGET, Math.round(v)));
+        if(String(v) !== inp.value) inp.value = v;
+      }
+      inputs.forEach(inp=>{
+        inp.addEventListener('input', ()=>{ clampInput(inp); recompute(); });
+      });
       recompute();
+
+      // Modern stepper arrows (the input's own native spin buttons are hidden via
+      // CSS): each +/- button nudges its input by 1, clamped to 0-50, and fires a
+      // normal 'input' event so recompute()/clampInput() behave exactly as if the
+      // person had typed the new value.
+      inputs.forEach((inp, idx)=>{
+        const wrap = inp.closest('.num-stepper');
+        if(!wrap) return;
+        const step = (delta)=>{
+          if(inp.disabled) return;
+          const cur = parseFloat(inp.value);
+          const base = Number.isFinite(cur) ? cur : 0;
+          inp.value = Math.max(0, Math.min(MAX_PER_TARGET, base + delta));
+          inp.dispatchEvent(new Event('input', {bubbles:true}));
+        };
+        const up = wrap.querySelector('.num-step-up');
+        const down = wrap.querySelector('.num-step-down');
+        if(up) up.addEventListener('click', ()=>step(1));
+        if(down) down.addEventListener('click', ()=>step(-1));
+      });
 
       // Arrow-key navigation between the score boxes of this stage, like OTP-style
       // input groups: → moves to the next box, ← to the previous one. Only triggers
