@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Турнир Стихий - Дашборд защит</title>
+<style>
+  :root{
+    color-scheme: light;
+    --surface-1:#ffffff; --page:#f2f1ec;
+    --text-primary:#2e2b27; --text-secondary:#7a756c;
+    --accent:#7c9885;
+    --pal-0:#7c9885; --pal-1:#d59a6b; --pal-2:#c98a93; --pal-3:#c9ae5e;
+    --pal-4:#7fb0ae; --pal-5:#a4b065; --pal-6:#ad8a63; --pal-7:#cf6f5c;
+    --good:#6b9c5e; --warning:#d9a94a; --serious:#d98a5a; --critical:#c15c4f;
+    --grid:#e4e1da; --baseline:#cbc7bd; --border:rgba(46,43,39,0.12);
+    --chip:#eae7df; --shadow:0 1px 2px rgba(40,35,25,.05), 0 1px 10px rgba(40,35,25,.05);
+    --ease:cubic-bezier(.2,.8,.2,1); --m-in:150ms; --m-out:120ms; --m-press:90ms;
+    --r-lg:14px; --r-md:10px; --r-sm:8px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --surface-1:#1c1b19; --page:#131211;
+      --text-primary:#ece9e3; --text-secondary:#a6a097;
+      --accent:#8fb49c;
+      --pal-0:#8fb49c; --pal-1:#e0ab7d; --pal-2:#dc9da5; --pal-3:#dbbf72;
+      --pal-4:#93c4c1; --pal-5:#b7c279; --pal-6:#c2a179; --pal-7:#e0836f;
+      --good:#82b571; --warning:#dbbf72; --serious:#dc9f6e; --critical:#d47a6c;
+      --grid:#2d2b28; --baseline:#4a473f; --border:rgba(236,233,227,0.12);
+      --chip:#28261f; --shadow:0 1px 2px rgba(0,0,0,.4), 0 1px 10px rgba(0,0,0,.3);
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --surface-1:#1c1b19; --page:#131211;
+    --text-primary:#ece9e3; --text-secondary:#a6a097;
+    --accent:#8fb49c;
+    --pal-0:#8fb49c; --pal-1:#e0ab7d; --pal-2:#dc9da5; --pal-3:#dbbf72;
+    --pal-4:#93c4c1; --pal-5:#b7c279; --pal-6:#c2a179; --pal-7:#e0836f;
+    --good:#82b571; --warning:#dbbf72; --serious:#dc9f6e; --critical:#d47a6c;
+    --grid:#2d2b28; --baseline:#4a473f; --border:rgba(236,233,227,0.12);
+    --chip:#28261f; --shadow:0 1px 2px rgba(0,0,0,.4), 0 1px 10px rgba(0,0,0,.3);
+  }
+  *{box-sizing:border-box;}
+  html{background:var(--page);}
+  body{margin:0; font-family: system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--page); color:var(--text-primary); transition:background .15s,color .15s; -webkit-font-smoothing:antialiased; position:relative;}
+  body::before{
+    content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(640px 360px at 18% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+               radial-gradient(520px 320px at 100% 10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
+  }
+  .viz-root{padding:20px 24px 60px; max-width:1040px; margin:0 auto;}
+  h1{font-size:25px; font-weight:800; letter-spacing:-.01em; margin:0 0 5px;}
+  .subtitle{color:var(--text-secondary); font-size:14px; line-height:1.5; margin:0 0 22px;}
+  .sync-status{display:inline-block; margin-left:8px; font-size:12px; font-weight:600; padding:1px 8px; border-radius:999px; vertical-align:middle;}
+  .sync-status[data-state="ok"]{background:color-mix(in srgb, #2ecc71 18%, transparent); color:#1a9850;}
+  .sync-status[data-state="syncing"]{background:color-mix(in srgb, var(--accent) 15%, transparent); color:var(--accent);}
+  .sync-status[data-state="error"]{background:color-mix(in srgb, #e74c3c 18%, transparent); color:#c0392b;}
+  .sync-status:empty{display:none;}
+  button, select, input{font-family:inherit;}
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px; border-radius:4px;
+  }
+  .toolbar{display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:10px; position:sticky; top:0; background:var(--page); padding:10px 0; z-index:5;}
+  .seg{display:flex; border:1px solid var(--border); border-radius:var(--r-md); overflow:hidden; position:relative;}
+  .seg button{position:relative; z-index:1; border:none; background:var(--surface-1); color:var(--text-primary); padding:7px 12px; font-size:13px; cursor:pointer; border-right:1px solid var(--border); display:flex; align-items:center; gap:5px; transition:color var(--m-in) var(--ease);}
+  .seg button:last-child{border-right:none;}
+  .seg button:hover:not(.active){background:var(--chip);}
+  .seg button.active{background:transparent; color:#fff; font-weight:600;}
+  .seg button.active .dot{box-shadow:0 0 0 2px rgba(255,255,255,.6);}
+  .seg .pill, .tabs .pill{position:absolute; z-index:0; top:0; background:var(--accent); opacity:0;
+    box-shadow:0 2px 10px color-mix(in srgb, var(--accent) 45%, transparent);
+    transition:left var(--m-in) var(--ease), width var(--m-in) var(--ease), opacity var(--m-out) var(--ease);}
+  .seg .pill{border-radius:0;}
+  .mini-label{font-size:11px;color:var(--text-secondary);margin-bottom:3px;}
+  .manage-btn{display:inline-flex; align-items:center; gap:7px; border:1px solid var(--border); background:var(--surface-1); color:var(--text-secondary); padding:7px 12px; border-radius:var(--r-md); font-size:13px; cursor:pointer; height:34px;
+    transition:color var(--m-in) var(--ease), border-color var(--m-in) var(--ease), transform var(--m-press) var(--ease), box-shadow var(--m-in) var(--ease);}
+  .btn-icon{width:15px; height:15px; flex-shrink:0;}
+  .manage-btn:hover{color:var(--text-primary); border-color:var(--text-secondary); transform:translateY(-1px); box-shadow:var(--shadow);}
+  .manage-btn:active{transform:translateY(1px) scale(.985); box-shadow:none;}
+  .acc-panel{background:var(--surface-1); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:16px; box-shadow:var(--shadow);}
+  .acc-row{display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--grid);}
+  .acc-row:last-child{border-bottom:none;}
+  .acc-row input[type=text]{flex:1; padding:6px 9px; border:1px solid var(--border); border-radius:8px; background:var(--page); color:var(--text-primary); font-size:13px;}
+  .acc-name-readonly{flex:1; padding:6px 9px; font-size:13px; color:var(--text-secondary);}
+  .tabs{display:flex; gap:6px; margin:4px 0 18px; flex-wrap:wrap; position:relative;}
+  .tabs button{position:relative; z-index:1; border:1px solid var(--border); background:var(--surface-1); color:var(--text-secondary); padding:8px 14px; border-radius:999px; font-size:13px; cursor:pointer;
+    transition:background var(--m-in) var(--ease), color var(--m-in) var(--ease), border-color var(--m-in) var(--ease), transform var(--m-press) var(--ease);}
+  .tabs button:hover:not(.active){background:var(--chip); color:var(--text-primary);}
+  .tabs button.active{background:transparent; color:#fff; border-color:transparent; font-weight:600;}
+  .tabs button:active{transform:scale(.97);}
+  .tabs .pill{border-radius:999px;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .acc-head{display:flex; align-items:center; gap:8px; font-weight:700; font-size:16px; margin-bottom:10px; animation:fadeIn .3s var(--ease) both;}
+  .stage-wrap{margin:0 auto;}
+  .cards{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px;}
+  @media (max-width:760px){ .cards{grid-template-columns:1fr;} }
+  .dot{width:10px; height:10px; border-radius:50%; display:inline-block; flex-shrink:0;}
+  .card{background:var(--surface-1); border:1px solid var(--border); border-radius:var(--r-lg); padding:18px; box-shadow:var(--shadow); transition:box-shadow var(--m-in) var(--ease), border-color var(--m-in) var(--ease);
+    animation:cardIn .4s var(--ease) both;}
+  .card:nth-child(2){animation-delay:.06s;}
+  @keyframes cardIn{ from{opacity:0; transform:translateY(10px) scale(.985);} to{opacity:1; transform:none;} }
+  @keyframes fadeIn{ from{opacity:0;} to{opacity:1;} }
+  @media (prefers-reduced-motion: reduce){
+    .card, .acc-head{animation:none !important;}
+    .seg .pill, .tabs .pill, .total[data-count]{transition:none !important;}
+  }
+  .card h3{margin:0 0 12px; font-size:13px; color:var(--text-secondary); font-weight:700; text-transform:uppercase; letter-spacing:.05em;}
+  .best-row{display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:6px;}
+  .combo{font-size:17px; font-weight:700;}
+  .total{font-variant-numeric:tabular-nums; font-size:20px; font-weight:800;}
+  .nums-chip{display:inline-flex; gap:5px; margin-top:4px; flex-wrap:wrap;}
+  .chip{background:var(--chip); border:1px solid var(--border); border-radius:6px; padding:2px 7px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--text-secondary);}
+  .alt-line{margin-top:10px; padding-top:10px; border-top:1px dashed var(--grid); font-size:13px; color:var(--text-secondary);}
+  .alt-line b{color:var(--text-primary);}
+  .input-block{margin-top:14px; padding-top:14px; border-top:1px solid var(--grid);}
+  .input-block label{display:block; font-size:12px; color:var(--text-secondary); margin-bottom:3px;}
+  .input-block input[type=text]{width:100%; padding:7px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface-1); color:var(--text-primary); font-size:13px; margin-bottom:8px;}
+  .num-row{display:flex; gap:6px; margin-bottom:8px;}
+  .num-row input{width:100%; padding:7px 4px; text-align:center; border:1px solid var(--border); border-radius:8px; background:var(--surface-1); color:var(--text-primary); font-variant-numeric:tabular-nums; font-size:13px;}
+  .computed{display:flex; justify-content:space-between; align-items:center; font-size:13px; margin-bottom:10px;}
+  .computed .val{font-weight:700; font-variant-numeric:tabular-nums;}
+  .save-btn{width:100%; padding:9px 10px; border:none; border-radius:var(--r-sm); background:var(--accent); color:#fff; font-weight:700; font-size:13px; cursor:pointer;
+    transition:transform var(--m-press) var(--ease), box-shadow var(--m-in) var(--ease), filter var(--m-in) var(--ease);}
+  .save-btn:hover{filter:brightness(1.08); transform:translateY(-1px); box-shadow:0 4px 14px rgba(0,0,0,.15);}
+  .save-btn:active{transform:translateY(1px) scale(.985); filter:brightness(.97); box-shadow:none;}
+  .flag{display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; margin-left:4px; white-space:nowrap;}
+  .flag.warn{background:var(--warning); color:#0b0b0b;}
+  .flag.good{background:var(--good); color:#fff;}
+  .flag.source{background:var(--chip); color:var(--text-secondary);}
+  table{width:100%; border-collapse:collapse; font-size:12.5px;}
+  th,td{padding:7px 8px; text-align:left; border-bottom:1px solid var(--grid); font-variant-numeric:tabular-nums;}
+  th{color:var(--text-secondary); font-weight:700; text-transform:uppercase; font-size:11px; letter-spacing:.03em; position:sticky; top:0; background:var(--surface-1); border-bottom:1px solid var(--border);}
+  tr td{transition:background var(--m-out) var(--ease);}
+  tr:hover td{background:var(--chip);}
+  .matrix-wrap{overflow-x:auto; background:var(--surface-1); border:1px solid var(--border); border-radius:14px; padding:14px; margin:0 auto 18px; box-shadow:var(--shadow);}
+  .matrix-wrap h3{margin-top:0;}
+  .matrix td, .matrix th{text-align:center; white-space:nowrap;}
+  .matrix th:first-child, .matrix td:first-child{position:sticky; left:0; background:var(--surface-1); text-align:left; z-index:2;}
+  .matrix td.cell b{display:block; font-size:12px;}
+  .matrix td.cell span{color:var(--text-secondary); font-size:11px;}
+  .filters{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+  .filters select, .filters input{padding:6px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface-1); color:var(--text-primary); font-size:12.5px;}
+  .table-wrap{background:var(--surface-1); border:1px solid var(--border); border-radius:14px; padding:14px; max-height:560px; overflow:auto; box-shadow:var(--shadow);}
+  details{background:var(--surface-1); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:16px; box-shadow:var(--shadow);}
+  summary{cursor:pointer; font-weight:600; font-size:14px;}
+  .mismatch-row td{color:var(--text-primary); background:rgba(251,179,21,0.08);}
+  .excluded-row td{opacity:.55;}
+  .legend-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:4px 14px; font-size:12.5px; margin-top:8px;}
+  .legend-grid div span{color:var(--text-secondary);}
+  .note{font-size:12.5px; color:var(--text-secondary); line-height:1.5;}
+  .act-btn{border:none; background:none; cursor:pointer; font-size:12px; padding:2px 4px; white-space:nowrap; border-radius:5px; transition:background var(--m-in) var(--ease), opacity var(--m-in) var(--ease);}
+  .act-btn:hover{background:var(--chip);}
+  .act-btn.edit{color:var(--accent);}
+  .act-btn.del{color:var(--critical);}
+  .act-btn.revert{color:var(--text-secondary);}
+  .edit-row input[type=text]{padding:4px 6px; border:1px solid var(--border); border-radius:6px; background:var(--page); color:var(--text-primary); font-size:12px; width:100%;}
+  .edit-row .edit-combo{min-width:160px;}
+  .edit-row .edit-nums{min-width:110px;}
+  .empty{color:var(--text-secondary); font-style:italic; font-size:13px;}
+  .abil-block{border-top:1px dashed var(--grid); margin-top:10px; padding-top:10px; font-size:12.5px; color:var(--text-secondary);}
+  .abil-block div{margin-bottom:2px;}
+  .abil-block b{color:var(--text-primary);}
+  .abil-row{display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:7px 0; border-bottom:1px solid var(--grid);}
+  .abil-row:last-child{border-bottom:none;}
+  .abil-row > b{min-width:52px;}
+  .abil-sub{display:flex; gap:6px; align-items:center; flex-wrap:wrap;}
+  .abil-sub .mini-label{min-width:92px; margin-bottom:0; display:flex; align-items:center; gap:5px;}
+  .abil-sub input[type=text]{padding:6px 9px; border:1px solid var(--border); border-radius:8px; background:var(--page); color:var(--text-primary); font-size:13px; min-width:150px; flex:1;}
+  .abil-sub select{padding:6px 7px; border:1px solid var(--border); border-radius:8px; background:var(--page); color:var(--text-primary); font-size:13px;}
+  .abil-sub select.abil-select{min-width:170px; flex:1;}
+
+  .info-dot{position:relative; display:inline-flex; width:17px; height:17px; flex-shrink:0; border-radius:50%;
+    background:var(--chip); border:1px solid var(--border); color:var(--text-secondary);
+    align-items:center; justify-content:center; font-size:11px; font-weight:700; font-style:italic;
+    cursor:help; transition:background var(--m-in) var(--ease), color var(--m-in) var(--ease);}
+  .info-dot:hover, .info-dot:focus-visible{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .info-tip{position:absolute; bottom:calc(100% + 9px); left:0; width:250px; max-width:70vw;
+    background:var(--surface-1); color:var(--text-primary); border:1px solid var(--border); border-radius:var(--r-md);
+    padding:10px 12px; font-size:12px; font-style:normal; font-weight:400; line-height:1.55; text-align:left;
+    box-shadow:var(--shadow); opacity:0; transform:translateY(4px); pointer-events:none; z-index:30;
+    transition:opacity var(--m-in) var(--ease), transform var(--m-in) var(--ease);}
+  .info-dot:hover .info-tip, .info-dot:focus-visible .info-tip{opacity:1; transform:translateY(0); pointer-events:auto;}
+  .info-tip b{display:block; margin-bottom:5px; font-size:12px;}
+  .info-tip .tip-en{opacity:.6; font-size:11px;}
+  .info-tip .tip-unsure{color:var(--warning); font-weight:600;}
+  .info-tip .tip-note{display:block; margin-top:6px; padding-top:6px; border-top:1px dashed var(--grid); color:var(--text-secondary); font-size:11px;}
+  @media (max-width:640px){ .info-tip{left:auto; right:0;} }
+
+  @media (max-width:640px){
+    .viz-root{padding:14px 12px 50px;}
+    h1{font-size:19px;}
+    .subtitle{font-size:12.5px;}
+    .toolbar{gap:7px; padding:8px 0;}
+    .seg button{padding:6px 9px; font-size:12px;}
+    .manage-btn{padding:6px 9px; font-size:12px; height:auto;}
+    .tabs{gap:5px; margin:4px 0 14px;}
+    .tabs button{padding:6px 10px; font-size:12px;}
+    .card{padding:12px;}
+    .combo{font-size:15px;}
+    .total{font-size:17px;}
+    .acc-head{font-size:15px;}
+    .num-row{flex-wrap:wrap;}
+    .num-row input{min-width:36px; flex:1 1 36px;}
+    .filters{gap:6px;}
+    .filters select, .filters input{font-size:12px; padding:5px 7px;}
+    table{font-size:11.5px;}
+    th,td{padding:5px 5px;}
+    .acc-row{flex-wrap:wrap;}
+    .acc-row input[type=text]{min-width:120px;}
+    .abil-sub{width:100%;}
+    .abil-sub input[type=text]{min-width:0;}
+    .edit-row{flex-direction:column; align-items:stretch !important;}
+    .edit-row input[type=text]{width:100%;}
+  }
+</style>
+</head>
+<body>
+<div class="viz-root" id="app">
+
+  <h1>Турнир Стихий - защиты по этапам</h1>
+  <p class="subtitle">Этап 7 и Этап 8 - учёт лучших защит по аккаунтам, неделям и дням <span id="syncStatus" class="sync-status" title="Статус синхронизации с сервером"></span></p>
+
+  <div class="toolbar">
+    <div>
+      <div class="mini-label">Аккаунт</div>
+      <div class="seg" id="accSeg"></div>
+    </div>
+    <div>
+      <div class="mini-label">Неделя</div>
+      <div class="seg" id="wkSeg"></div>
+    </div>
+    <div>
+      <div class="mini-label">День</div>
+      <div class="seg" id="daySeg"></div>
+    </div>
+    <button class="manage-btn" id="accEditBtn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 13.5c.1-.5.1-1 0-1.5l1.6-1.2-1.5-2.6-1.9.6a6 6 0 0 0-1.3-.75L15.9 6h-3l-.3 2-1.3.75-1.9-.6-1.5 2.6 1.6 1.2c-.1.5-.1 1 0 1.5l-1.6 1.2 1.5 2.6 1.9-.6 1.3.75.3 2h3l.3-2 1.3-.75 1.9.6 1.5-2.6-1.6-1.2Z"/></svg>Аккаунты</button>
+    <button class="manage-btn" id="abilEditBtn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>Умения стихий</button>
+    <button class="manage-btn" id="themeBtn"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.5 4.5l1.6 1.6M17.9 17.9l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.5 19.5l1.6-1.6M17.9 6.1l1.6-1.6"/></svg><span id="themeBtnLabel">Тема</span></button>
+  </div>
+
+  <div class="acc-panel" id="accPanel" style="display:none;">
+    <div id="accRows"></div>
+    <div class="acc-row add-row" style="margin-top:8px;">
+      <input type="text" id="newAccName" placeholder="Имя нового аккаунта (например, ваш друг)">
+      <button class="save-btn" style="width:auto; padding:7px 14px;" id="addAccBtn">Добавить</button>
+    </div>
+    <p class="note" style="margin-top:8px;">Создавая аккаунт, вы придумываете свой PIN-код (4-6 цифр) - он нужен, чтобы редактировать именно этот аккаунт на любом устройстве/в любом браузере. Удаление аккаунта скрывает его из дашборда (данные, которые вы сами вносили для него, удаляются; исходный разобранный лог остаётся на месте, но больше нигде не показывается). Переименование не ломает историю - она привязана к внутреннему id, не к имени.</p>
+    <hr style="border:none; border-top:1px solid var(--grid); margin:14px 0;">
+    <div class="acc-row add-row">
+      <select id="loginAccSel" style="flex:1; padding:6px 9px; border:1px solid var(--border); border-radius:8px; background:var(--page); color:var(--text-primary); font-size:13px;"></select>
+      <input type="text" id="loginPin" inputmode="numeric" placeholder="PIN-код" style="max-width:110px;">
+      <button class="save-btn" style="width:auto; padding:7px 14px;" id="loginAccBtn">Войти</button>
+    </div>
+    <p class="note" style="margin-top:8px;">Чтобы редактировать свой аккаунт на этом устройстве/в этом браузере - выбери его и введи свой PIN-код. Забыл PIN - спроси у организатора, он может его посмотреть.</p>
+  </div>
+
+  <div class="acc-panel" id="abilPanel" style="display:none;">
+    <p class="note">Укажите, какие навыки влияния (Первородный и Элементальный) и какого ранга (1-6) применяются у каждой стихии. Это будет подсказкой у защит на нужном этапе - не нужно ничего вводить, если умение не используется.</p>
+    <div id="abilRows"></div>
+    <button class="save-btn" style="width:auto; padding:7px 14px; margin-top:10px;" id="abilSaveBtn">Сохранить умения</button>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="today" class="active" id="todayTab">Сегодня</button>
+    <button data-tab="matrix">Матрица по неделям</button>
+    <button data-tab="history">История записей</button>
+    <button data-tab="quality">Проверка данных</button>
+    <button data-tab="legend">Расшифровка</button>
+  </div>
+
+  <div class="panel active" id="panel-today">
+    <div id="cardsRoot"></div>
+  </div>
+
+  <div class="panel" id="panel-matrix">
+    <div id="matrixRoot"></div>
+  </div>
+
+  <div class="panel" id="panel-history">
+    <div class="filters">
+      <select id="fAcc"></select>
+      <select id="fWk"><option value="">Все недели</option><option value="A">А</option><option value="B">В</option><option value="C">С</option></select>
+      <select id="fSt"><option value="">Оба этапа</option><option value="7">Этап 7</option><option value="8">Этап 8</option></select>
+      <select id="fDay"><option value="">Все дни</option><option value="ПН">ПН</option><option value="ВТ">ВТ</option><option value="СР">СР</option><option value="ЧТ">ЧТ</option><option value="ПТ">ПТ</option></select>
+      <label style="font-size:12.5px; display:flex; align-items:center; gap:4px;"><input type="checkbox" id="fMismatch"> только расхождения</label>
+      <label style="font-size:12.5px; display:flex; align-items:center; gap:4px;"><input type="checkbox" id="fMine"> только мои записи</label>
+    </div>
+    <p class="note">Нажмите «✎ исправить» у любой строки, чтобы поправить комбинацию или очки (например, если в исходном логе была опечатка) - исправление сохранится и дальше будет учитываться при подборе лучшей защиты. «Исключить» убирает запись из подбора лучшей защиты, не трогая сами цифры.</p>
+    <div class="table-wrap"><table id="histTable"><thead></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="panel" id="panel-quality">
+    <div class="table-wrap" style="max-height:none;">
+      <p class="note" id="qualitySummary"></p>
+      <table id="qualityTable"><thead>
+        <tr><th>Неделя</th><th>Аккаунт</th><th>Этап</th><th>День</th><th>Комбинация</th><th>Очки</th><th title="Пересчитывается из «Очки» - именно эта колонка используется в дашборде">Сумма</th><th title="Исходное число из телеграм-лога, для сравнения. Менять не нужно.">Указано в логе</th><th>Статус</th><th></th></tr>
+      </thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-legend">
+    <div class="card">
+      <h3>Сокращения титанов</h3>
+      <div class="legend-grid" id="legendGrid"></div>
+      <p class="note" style="margin-top:10px;">В исходном логе встречались опечатки в названиях (например, «Умбр»/«Умбра», «Молл»/«Мол», «Аше»/«Ашер») - они приведены к одному написанию, чтобы одинаковые защиты считались одной комбинацией.</p>
+    </div>
+  </div>
+
+</div>
+
+<script id="seed-data" type="application/json">[{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,50,39],"total":139,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Риг-Мор-Сол-Эдем-Тен - 50-50-39 = 139 (игроки +)","valid":true,"id":"seed0"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Ара-Тен","nums":[37,50,18,50,37],"total":192,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН Риг-Мор-Сол-Ара-Тен - 37-50-18-50-37 = 192 (игроки +)","valid":true,"id":"seed1"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed2"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Мол-Сол-Ара-Игн-Люм","nums":[37,15,29,35,29],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Сол-Ара-Игн-Люм - 37-15-29-35-29 = 145 (игроки +)","valid":true,"id":"seed3"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,37,50],"total":137,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Кер-Ара-Тен-Игн - 50-37-50 = 137 (игроки +)","valid":true,"id":"seed4"},{"acc":"Paskuda","wk":"B","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[17,47,18,24,25],"total":131,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 17-47-18-24-25 = 131 (игроки +)","valid":true,"id":"seed5"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[47,50,50],"total":147,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Кер-Ара-Тен-Игн - 47-50-50 = 147 (игроки +)","valid":true,"id":"seed6"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[28,31,19,41,33],"total":152,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Кер-Ара-Тен-Игн - 28-31-19-41-33 = 152 (игроки +)","valid":true,"id":"seed7"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,49,23],"total":122,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Кер-Ара-Тен-Игн - 50-49-23 = 122 (игроки +)","valid":true,"id":"seed8"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[15,27,31,37,33],"total":143,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Кер-Ара-Тен-Игн - 15-27-31-37-33 = 143 (игроки +)","valid":true,"id":"seed9"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,36],"total":136,"sumOk":true,"road":-12,"sugg":false,"raw":"ПН - Мол-Мор-Ара-Тен-Игн - 50-50-36 = 136 (игроки +) по дороге -12","valid":true,"id":"seed10"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":149,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 149 (игроки +)","valid":false,"id":"seed11"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,28,50,50,28],"total":206,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-28-50-50-28 = 206 (игроки +)","valid":true,"id":"seed12"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,34,50],"total":134,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-34-50 = 134 (игроки +)","valid":true,"id":"seed13"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,41,16,50,29],"total":186,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-41-16-50-29 = 186 (игроки +)","valid":true,"id":"seed14"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Кер-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed15"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[31,26,16,50,34],"total":157,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Мо-Ара-Тен-Игн - 31-26-16-50-34 = 157 (игроки +)","valid":true,"id":"seed16"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,45,37],"total":132,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Кер-Ара-Тен-Игн - 50-45-37 = 132 (игроки +)","valid":true,"id":"seed17"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[31,27,18,42,31],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Кер-Ара-Тен-Игн - 31-27-18-42-31 = 149 (игроки +)","valid":true,"id":"seed18"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,49,50],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-49-50 = 149 (игроки +)","valid":true,"id":"seed19"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[49,50,13,50,32],"total":194,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Риг-Мор-Сол-Эдем-Тен - 49-50-13-50-32 = 194 (игроки +)","valid":true,"id":"seed20"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed21"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[39,9,3,50,44],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Риг-Мор-Сол-Эдем-Тен - 39-9-3-50-44 = 145 (игроки +)","valid":true,"id":"seed22"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed23"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[18,27,44,45,28],"total":162,"sumOk":true,"road":-9,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 18-27-44-45-28 = 162 (игроки +) по дороге -9","valid":true,"id":"seed24"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Риг-Мол-Сол-Ара-Игн","nums":[49,46,39],"total":134,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Риг-Мол-Сол-Ара-Игн - 49-46-39 = 134 (игроки +)","valid":true,"id":"seed25"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[46,44,8,46,42],"total":186,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Риг-Мор-Сол-Эдем-Тен - 46-44-8-46-42 = 186 (игроки +)","valid":true,"id":"seed26"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Мол-Сол-Ара-Игн-Люм","nums":[41,44,50],"total":135,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ -  Мол-Сол-Ара-Игн-Люм - 41-44-50 = 135 (игроки +)","valid":true,"id":"seed27"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Мол-Сол-Ара-Игн-Люм","nums":[38,22,26,37,29],"total":152,"sumOk":true,"road":-16,"sugg":false,"raw":"8 - ПТ -  Мол-Сол-Ара-Игн-Люм - - 38-22-26-37-29 = 152 (игроки +) по дороге -16","valid":true,"id":"seed28"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed29"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,33,39,48,33],"total":203,"sumOk":true,"road":-33,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 50-33-39-48-33 = 203 (игроки +) по дороге -33","valid":true,"id":"seed30"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed31"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,26,16,29,24],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-26-16-29-24 = 145 (игроки +)","valid":true,"id":"seed32"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed33"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,29,18,50,25],"total":172,"sumOk":true,"road":-23,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-29-18-50-25 = 172 (игроки +) по дороге -23","valid":true,"id":"seed34"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,31],"total":131,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-50-31 = 131","valid":true,"id":"seed35"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,36,21,38,32],"total":177,"sumOk":true,"road":-5,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-36-21-38-32 = 177 (игроки +) по дороге -5","valid":true,"id":"seed36"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,40,22],"total":112,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-40-22 = 112 (игроки +)","valid":true,"id":"seed37"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[42,36,20,49,25],"total":172,"sumOk":true,"road":-21,"sugg":false,"raw":"8 - ПТ - Мол-Мор-Ашер-Ара-Тен - 42-36-20-49-25 = 172 (игроки +) по дороге -21 п","valid":true,"id":"seed38"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[48,50,41],"total":139,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 48-50-41 = 139 (игроки +)","valid":true,"id":"seed39"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[29,47,17,48,27],"total":168,"sumOk":true,"road":-4,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 29-47-17-48-27 = 168 (игроки +) по дороге -4","valid":true,"id":"seed40"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed41"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Мол-Авал-Ара-Эдем-Игн","nums":[18,14,20,18,16],"total":86,"sumOk":true,"road":-5,"sugg":false,"raw":"8 - ВТ - Мол-Авал-Ара-Эдем-Игн - 18-14-20-18-16 = 86 (игроки +) по дороге -5","valid":true,"id":"seed42"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed43"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Мол-Верд-Ара-Эдем-Игн","nums":[13,17,22,21,20],"total":93,"sumOk":true,"road":-5,"sugg":false,"raw":"8 - СР - Мол-Верд-Ара-Эдем-Игн - 13-17-22-21-20 = 93 (игроки +) по дороге -5 - 7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-50-526 = 126 (игроки +) по дороге -5 - 8 - ЧТ - Мол-Сол-Ара-Тен-Люм - 32-18-29-37-36 = 152 (игроки +) по дороге -2","valid":true,"id":"seed44"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Мол-Сол-Ара-Тен-Люм","nums":[50,48,29],"total":127,"sumOk":true,"road":-25,"sugg":false,"raw":"7 - ПТ - Мол-Сол-Ара-Тен-Люм - 50-48-29 = 127 (игроки +) - 8 - ЧТ - Мол-Сол-Ара-Тен-Люм - 36-18-26-36-33 = 149 (игроки +) по дороге -25","valid":true,"id":"seed45"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed46"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Верд-Ара-Эдем-Игн","nums":[23,38,50,44,45],"total":200,"sumOk":true,"road":-59,"sugg":false,"raw":"8 - ПН - Мол-Верд-Ара-Эдем-Игн - 23-38-50-44-45 = 200 (игроки +) по дороге -59","valid":true,"id":"seed47"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed48"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Верд-Ара-Эдем-Игн","nums":[24,21,50,35,38],"total":168,"sumOk":true,"road":-6,"sugg":false,"raw":"8 - ВТ - Мол-Верд-Ара-Эдем-Игн - 24-21-50-35-38 = 168 (игроки +) по дороге -6","valid":true,"id":"seed49"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,48],"total":148,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-48 = 148 (игроки +)","valid":true,"id":"seed50"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,26,18,27,27],"total":148,"sumOk":true,"road":-8,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-26-18-27-27 = 148 (игроки +) по дороге -8","valid":true,"id":"seed51"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,40,50],"total":140,"sumOk":true,"road":-11,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-40-50 = 140 (игроки +) - 8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 48-26-14-38-32 = 152 (игроки +) по дороге -11","valid":true,"id":"seed52"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":-4,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +) - 8 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-26-18-50-25 = 169 (игроки +) по дороге -4","valid":true,"id":"seed53"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,50,39],"total":139,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Риг-Мор-Сол-Эдем-Тен - 50-50-39 = 139 (игроки +)","valid":true,"id":"seed54"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Ара-Тен","nums":[37,50,18,50,37],"total":192,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН Риг-Мор-Сол-Ара-Тен - 37-50-18-50-37 = 192 (игроки +)","valid":true,"id":"seed55"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed56"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[39,27,15,46,28],"total":155,"sumOk":true,"road":-6,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 39-27-15-46-28 = 155 (игроки +) по дороге -6","valid":true,"id":"seed57"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,31,36],"total":117,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-31-36 = 117 (игроки +)","valid":true,"id":"seed58"},{"acc":"Paskuda","wk":"B","st":8,"day":"СР","combo":"Мол-Сол-Ара-Ияр-Игн","nums":[18,21,19,27,34],"total":119,"sumOk":true,"road":-15,"sugg":false,"raw":"8 - СР - Мол-Сол-Ара-Ияр-Игн - 18-21-19-27-34 = 119 (игроки +) по дороге -15","valid":true,"id":"seed59"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[49,50,44],"total":147,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 49-50-44 = 147 (игроки +)","valid":false,"id":"seed60"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[29,31,20,40,27],"total":147,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 29-31-20-40-27 = 147 (игроки +)","valid":true,"id":"seed61"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,35],"total":135,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-50-35 = 135 (игроки +)","valid":true,"id":"seed62"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[25,19,24,48,27],"total":143,"sumOk":true,"road":-4,"sugg":false,"raw":"8 - ПТ - Мол-Мор-Ара-Тен-Игн - 25-19-24-48-27 = 143 (игроки +)по дороге -4","valid":true,"id":"seed63"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed64"},{"acc":"Romashka","wk":"B","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,40,15,40,20],"total":174,"sumOk":false,"road":-37,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 50-40-15-40-20 = 174 (игроки +) по дороге -37","valid":false,"id":"seed65"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed66"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,28,18,50,39],"total":185,"sumOk":true,"road":-11,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-28-18-50-39 = 185 (игроки +) по дороге -11","valid":true,"id":"seed67"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,34,50],"total":134,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-34-50 = 134 (игроки +)","valid":true,"id":"seed68"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,41,22,50,32],"total":195,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-41-22-50-32 = 195 (игроки +)","valid":true,"id":"seed69"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":147,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 147 (игроки +)","valid":false,"id":"seed70"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[31,26,16,50,33],"total":156,"sumOk":true,"road":-36,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 31-26-16-50-33 = 156 (игроки +) по дороге -36","valid":true,"id":"seed71"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,42,50],"total":142,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-42-50 = 142 (игроки +)","valid":true,"id":"seed72"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,26,15,50,35],"total":126,"sumOk":false,"road":-19,"sugg":false,"raw":"8 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-26-15-50-35 = 126 (игроки +) по дороге -19","valid":false,"id":"seed73"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,41],"total":141,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-41 = 141 (игроки +)","valid":true,"id":"seed74"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[18,41,17,33,28],"total":137,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 18-41-17-33-28 = 137 (игроки +)","valid":true,"id":"seed75"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,41,30],"total":121,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-41-30 = 121 (игроки +)","valid":true,"id":"seed76"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[37,31,17,49,26],"total":160,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 37-31-17-49-26 = 160 (игроки +)","valid":true,"id":"seed77"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed78"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Мол-Ашер-Сол-Ара-Люм","nums":[25,18,14,33,18],"total":108,"sumOk":true,"road":-16,"sugg":false,"raw":"8 - СР - Мол-Аше-Сол-Ара-Люм - 25-18-14-33-18 = 108 (игроки +) по дороге -16","valid":true,"id":"seed79"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,50,48],"total":148,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Риг-Мор-Сол-Эдем-Тен - 50-50-48 = 148 (игроки +)","valid":true,"id":"seed80"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[41,50,8,15,42],"total":156,"sumOk":true,"road":-37,"sugg":false,"raw":"8 - ЧТ - Риг-Мор-Сол-Эдем-Тен - 41-50-8-15-42 = 156 (игроки +) по дороге -37","valid":true,"id":"seed81"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,36,26],"total":1112,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ПТ -  Мол-Мор-Ашер-Ара-Тен - 50-36-26 = 1112 (игроки +)","valid":false,"id":"seed82"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Мол-Сол-Ара-Игн-Люм","nums":[6,50,15,50,42],"total":163,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ -  Мол-Сол-Ара-Игн-Люм - - 6-50-15-50-42 = 163 (игроки +)","valid":true,"id":"seed83"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed84"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,36,30,50,33],"total":199,"sumOk":true,"road":-2,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 50-36-30-50-33 = 199 (игроки +) по дороге -2","valid":true,"id":"seed85"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed86"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[31,27,19,46,50],"total":173,"sumOk":true,"road":-8,"sugg":false,"raw":"8 - ВТ - Мол-Кер-Ара-Тен-Игн - 31-27-19-46-50 = 173 (игроки +) по дороге -8","valid":true,"id":"seed87"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed88"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,29,18,50,33],"total":180,"sumOk":true,"road":-29,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-29-18-50-33 = 180 (игроки +) по дороге -29","valid":true,"id":"seed89"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,32],"total":132,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-50-32 = 132","valid":true,"id":"seed90"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,35,30,27,32],"total":174,"sumOk":true,"road":-21,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-35-30-27-32 = 174 (игроки +) по дороге -21","valid":true,"id":"seed91"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ашер-Ара-Тен - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed92"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[42,36,19,50,25],"total":172,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Мор-Ашер-Ара-Тен - 42-36-19-50-25 = 172 (игроки +)","valid":true,"id":"seed93"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[10,28,36],"total":174,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ПН - Риг-Мор-Сол-Эдем-Тен - 10-28-36 = 174 (игроки +)","valid":false,"id":"seed94"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,48,6,50,46],"total":200,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Риг-Мор-Сол-Эдем-Тен - 50-48-6-50-46 = 200 (игроки +)","valid":true,"id":"seed95"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed96"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,18,2,50,40],"total":160,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Риг-Мор-Сол-Эдем-Тен - 50-18-2-50-40 = 160 (игроки +)","valid":true,"id":"seed97"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed98"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Мол-Верд-Ара-Эдем-Игн","nums":[18,19,17,44,26],"total":124,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Верд-Ара-Эдем-Игн - 18-19-17-44-26 = 124 (игроки +)","valid":true,"id":"seed99"},{"acc":"Paskuda","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,32],"total":132,"sumOk":true,"road":-7,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-50-32 = 132 (игроки +) - 8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 17-31-46-46-28 = 168 (игроки +) по дороге -7","valid":true,"id":"seed100"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,41,16],"total":107,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Риг-Мор-Сол-Эдем-Тен - 50-41-16 = 107 (игроки +) - 8 - ЧТ - Риг-Мор-Сол-Эдем-Тен - 50-50-2-50-21 = 173 (игроки +)","valid":true,"id":"seed101"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed102"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Верд-Ара-Эдем-Игн","nums":[21,34,50,44,45],"total":194,"sumOk":true,"road":-47,"sugg":false,"raw":"8 - ПН - Мол-Верд-Ара-Эдем-Игн - 21-34-50-44-45 = 194 (игроки +) по дороге -47","valid":true,"id":"seed103"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed104"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[29,29,15,50,32],"total":155,"sumOk":true,"road":-22,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 29-29-15-50-32 = 155 (игроки +) по дороге -22","valid":true,"id":"seed105"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,48],"total":148,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-48 = 148 (игроки +)","valid":true,"id":"seed106"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,26,18,37,32],"total":163,"sumOk":true,"road":-51,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-26-18-37-32 = 163 (игроки +) по дороге -51","valid":true,"id":"seed107"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,41,31],"total":122,"sumOk":true,"road":-5,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн -50-41-31 = 122 (игроки +) - 8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 48-26-50-27-32 = 183 (игроки +) по дороге -5","valid":true,"id":"seed108"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":-15,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +) - 8 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-26-14-50-25 = 165 (игроки +) по дороге -15","valid":true,"id":"seed109"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":139,"sumOk":false,"road":null,"sugg":false,"raw":"ПН - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 139 (игроки +)","valid":false,"id":"seed110"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[5,50,12,50,41],"total":158,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 8 - Риг-Мор-Сол-Эдем-Тен - 5-50-12-50-41 = 158 (игроки +)","valid":true,"id":"seed111"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,45],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 7 -  Мол-Мор-Ара-Тен-Игн - 50-50-45 = 145 (игроки +)","valid":true,"id":"seed112"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Риг-Мор-Сол-Ара-Тен","nums":[43,46,10,20,50],"total":169,"sumOk":true,"road":-28,"sugg":false,"raw":"ВТ - 8 - Риг-Мор-Сол-Ара-Тен - 43-46-10-20-50 = 169 (игроки +) по дороге -28","valid":true,"id":"seed113"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,37,50],"total":137,"sumOk":true,"road":null,"sugg":false,"raw":"СР - 7 - Мол-Кер-Ара-Тен-Игн - 50-37-50 = 137 (игроки +)","valid":true,"id":"seed114"},{"acc":"Paskuda","wk":"B","st":8,"day":"СР","combo":"Риг-Мор-Сол-Ара-Тен","nums":[37,50,18,29,34],"total":168,"sumOk":true,"road":null,"sugg":false,"raw":"СР - 8 - Риг-Мор-Сол-Ара-Тен - 37-50-18-29-34 = 168 (игроки +)","valid":true,"id":"seed115"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,38,50],"total":138,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ -7 - Мол-Кер-Ара-Тен-Игн - 50-38-50 - 138 (игроки +)","valid":true,"id":"seed116"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Риг-Мор-Сол-Ара-Тен","nums":[47,39,21,22,41],"total":170,"sumOk":true,"road":-2,"sugg":false,"raw":"ЧТ - 8 -  Риг-Мор-Сол-Ара-Тен - 47-39-21-22-41 = 170 (игроки +) по дороге -2","valid":true,"id":"seed117"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,49,36],"total":135,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 7 - Мол-Кер-Ара-Тен-Игн - 50-49-36 = 135 (игроки +)","valid":true,"id":"seed118"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[24,50,10,25,43],"total":152,"sumOk":true,"road":-14,"sugg":false,"raw":"ПТ - 8 - Мол-Мор-Ара-Тен-Игн - 24-50-10-25-43 = 152 (игроки +)по дороге -14","valid":true,"id":"seed119"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed120"},{"acc":"Romashka","wk":"B","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,34,30,29,29],"total":172,"sumOk":true,"road":-3,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 50-34-30-29-29= 172 (игроки +) по дороге -3","valid":true,"id":"seed121"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed122"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,28,20,50,28],"total":176,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-28-20-50-28 = 176 (игроки +)","valid":true,"id":"seed123"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,48,47],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Кер-Ара-Тен-Игн - 50-48-47 = 145 (игроки +)","valid":true,"id":"seed124"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,41,21,50,33],"total":195,"sumOk":true,"road":-8,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-41-21-50-33 = 195 (игроки +) по дороге -8","valid":true,"id":"seed125"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed126"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[36,27,30,58,40],"total":181,"sumOk":false,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Кер-Ара-Тен-Игн - 36-27-30-58-40 = 181 (игроки +)","valid":false,"id":"seed127"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,47,50],"total":147,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Кер-Ара-Тен-Игн - 50-47-50 = 147 (игроки +)","valid":true,"id":"seed128"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[31,27,50,48,29],"total":185,"sumOk":true,"road":-17,"sugg":false,"raw":"8 - ПТ - Мол-Кер-Ара-Тен-Игн - 31-27-50-48-29 = 185 (игроки +) по дороге -17","valid":true,"id":"seed129"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Риг-Мор-Сол-Ара-Тен","nums":[50,48,21],"total":19,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ПН - Риг-Мор-Сол-Ара-Тен - 50-48-21 = 19 (игроки +)","valid":false,"id":"seed130"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Ара-Тен","nums":[41,20,30,30,31],"total":152,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Риг-Мор-Сол-Ара-Тен - 41-20-30-30-31 = 152 (игроки +)","valid":true,"id":"seed131"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[49,42,26],"total":117,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Риг-Мор-Сол-Эдем-Тен - 49-42-26 = 117 (игроки +)","valid":true,"id":"seed132"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,9,3,50,33],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Риг-Мор-Сол-Эдем-Тен - 50-9-3-50-33 = 145 (игроки +)","valid":true,"id":"seed133"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Риг-Мор-Сол-Ара-Тен","nums":[50,50,24],"total":124,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Риг-Мор-Сол-Ара-Тен - 50-50-24 = 124 (игроки +)","valid":true,"id":"seed134"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Риг-Мор-Сол-Ара-Тен","nums":[36,47,30,20,28],"total":161,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Риг-Мор-Сол-Ара-Тен - 36-47-30-20-28 = 161 (игроки +)","valid":true,"id":"seed135"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Риг-Мор-Сол-Ара-Тен","nums":[47,36,50],"total":133,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Риг-Мор-Сол-Ара-Тен - 47-36-50 = 133 (игроки +)","valid":true,"id":"seed136"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Риг-Мор-Сол-Ара-Тен","nums":[34,29,19,33,44],"total":159,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Риг-Мор-Сол-Ара-Тен - 34-29-19-33-44 = 159 (игроки +)","valid":true,"id":"seed137"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Риг-Мор-Сол-Ара-Тен","nums":[7,50,6],"total":66,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ПТ -  Риг-Мор-Сол-Ара-Тен - 7-50-6 = 66 (игроки +)","valid":false,"id":"seed138"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Риг-Мор-Сол-Ара-Тен","nums":[29,47,25,50,49],"total":200,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ -  Риг-Мор-Сол-Ара-Тен - - 29-47-25-50-49 = 200 (игроки +)","valid":true,"id":"seed139"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed140"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,43,30,50,25],"total":198,"sumOk":true,"road":-82,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 50-43-30-50-25 = 198 (игроки +) по дороге -82","valid":true,"id":"seed141"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed142"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,26,18,29,32],"total":155,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-26-18-29-32 = 155 (5игроки +)","valid":true,"id":"seed143"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed144"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,29,22,50,25],"total":176,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-29-22-50-25 = 176 (игроки +)","valid":true,"id":"seed145"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,48,20],"total":118,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Кер-Ара-Тен-Игн - 50-48-20 = 118","valid":true,"id":"seed146"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,31,17,43,40],"total":181,"sumOk":true,"road":-19,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-31-17-43-40 = 181 (игроки +) по дороге -19","valid":true,"id":"seed147"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,40,37],"total":127,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-40-37 = 127 (игроки +)","valid":true,"id":"seed148"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[42,36,19,49,25],"total":171,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Мор-Ашер-Ара-Тен - 42-36-19-49-25 = 171 (игроки +)","valid":true,"id":"seed149"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed150"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[38,47,3,50,50],"total":188,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Риг-Мор-Сол-Эдем-Тен - 38-47-3-50-50 = 188 (игроки +)","valid":true,"id":"seed151"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed152"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[27,30,20,29,23],"total":129,"sumOk":true,"road":-7,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ашео-Ара-Тен - 27-30-20-29-23 = 129 (игроки +) по дороге -7","valid":true,"id":"seed153"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed154"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,50,3,15,36],"total":154,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Риг-Мор-Сол-Эдем-Тен - 50-50-3-15-36 = 154 (игроки +)","valid":true,"id":"seed155"},{"acc":"Paskuda","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,42,44],"total":136,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Кер-Ара-Тен-Игн - 50-42-44 = 136 (игроки +) - 8 - ЧТ - Мол-Кер-Ара-Тен-Игн - 50-36-18-5-38 = 147 (игроки +)","valid":true,"id":"seed156"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,50,39],"total":139,"sumOk":true,"road":-24,"sugg":false,"raw":"7 - ПТ - Мол-Кер-Ара-Тен-Игн - 50-50-39 = 139 (игроки +) - 8 - ЧТ - Мол-Кер-Ара-Тен-Игн - 28-45-31-13-34 = 151 (игроки +) по дороге -24","valid":true,"id":"seed157"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,50,49],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ашер-Ара-Тен - 50-50-49 = 149 (игроки +)","valid":true,"id":"seed158"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Верд-Ара-Эдем-Игн","nums":[23,35,35,44,28],"total":165,"sumOk":true,"road":-23,"sugg":false,"raw":"8 - ПН - Мол-Верд-Ара-Эдем-Игн - 23-35-35-44-28 = 165 (игроки +) по дороге -23","valid":true,"id":"seed159"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed160"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[29,29,15,50,32],"total":155,"sumOk":true,"road":-31,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 29-29-15-50-32 = 155 (игроки +) по дороге -31","valid":true,"id":"seed161"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed162"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[33,27,22,44,50],"total":176,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 33-27-22-44-50 = 176 (игроки +)","valid":true,"id":"seed163"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,41,50],"total":141,"sumOk":true,"road":-69,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн -50-41-50 = 141 (игроки +) - 8 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-26-20-50-33 = 173 (игроки +) по дороге -69","valid":true,"id":"seed164"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":-3,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +) - 8 - ПТ - Мол-Кер-Ара-Тен-Игн - 37-27-17-50-50 = 181 (игроки +) по дороге -3","valid":true,"id":"seed165"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,40,26],"total":116,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 7 - Мол-Умбр-Ара-Тен-Игн - 50-40-26 = 116 (игроки +)","valid":true,"id":"seed166"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,50,27,45,41],"total":197,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 8 - Мол-Умбр-Ара-Тен-Игн - 34-50-27-45-41 = 197 (игроки +)","valid":true,"id":"seed167"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,48,46],"total":144,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 7 -  Мол-Умбр-Ара-Тен-Игн - 50-48-46 = 144 (игроки +)","valid":true,"id":"seed168"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[30,35,18,41,37],"total":161,"sumOk":true,"road":-28,"sugg":false,"raw":"ВТ - 8 - Мол-Умбр-Ара-Тен-Игн - 30-35-18-41-37 = 161 (игроки +) по дороге -28","valid":true,"id":"seed169"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,38,36],"total":124,"sumOk":true,"road":null,"sugg":false,"raw":"СР - 7 - Мол-Умбра-Ара-Тен-Игн - 50-38-36 = 124 (игроки +)","valid":true,"id":"seed170"},{"acc":"Paskuda","wk":"B","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[31,49,16,41,46],"total":183,"sumOk":true,"road":null,"sugg":false,"raw":"СР - 8 - Мол-Умбра-Ара-Тен-Игн - 31-49-16-41-46 = 183 (игроки +)","valid":true,"id":"seed171"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,41,50],"total":141,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ -7 - Мол-Умбра-Ара-Тен-Игн - 50-41-50 - 141 (игроки +)","valid":true,"id":"seed172"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,49,32,42,37],"total":194,"sumOk":true,"road":-13,"sugg":false,"raw":"ЧТ - 8 -  Мол-Умбра-Ара-Тен-Игн - 34-49-32-42-37 = 194 (игроки +) по дороге -13","valid":true,"id":"seed173"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 7 - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed174"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[38,28,28,42,41],"total":177,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 8 - Мол-Умбра-Ара-Тен-Игн - 38-28-28-42-41 = 177 (игроки +)","valid":true,"id":"seed175"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed176"},{"acc":"Romashka","wk":"B","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[49,34,35,29,33],"total":180,"sumOk":true,"road":-33,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 49-34-35-29-33= 180 (игроки +) по дороге -33","valid":true,"id":"seed177"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed178"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,28,19,41,45],"total":183,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-28-19-41-45 = 183 (игроки +)","valid":true,"id":"seed179"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,49],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-49 = 149 (игроки +)","valid":true,"id":"seed180"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,43,18,50,45],"total":206,"sumOk":true,"road":-11,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-43-18-50-45 = 206 (игроки +) по дороге -11","valid":true,"id":"seed181"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed182"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,27,22,47,45],"total":175,"sumOk":true,"road":-16,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 34-27-22-47-45 = 175 (игроки +) по дороге -16","valid":true,"id":"seed183"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed184"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[49,26,16,50,50],"total":191,"sumOk":true,"road":-26,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 49-26-16-50-50 = 191 (игроки +) по дороге -26","valid":true,"id":"seed185"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed186"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Риг-Брут-Мор-Сол-Тен","nums":[43,50,23,36,22],"total":174,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Риг-Брут-Мор-Сол-Тен - 43-50-23-36-22 = 174 (игроки +)","valid":true,"id":"seed187"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,38],"total":138,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-38 = 138 (игроки +)","valid":true,"id":"seed188"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Риг-Мор-Умбра-Сол-Тен","nums":[10,7,33,32,33],"total":115,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Риг-Мор-Умбра-Сол-Тен - 10-7-33-32-33 = 115 (игроки +)","valid":true,"id":"seed189"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed190"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[29,35,26,41,34],"total":165,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 29-35-26-41-34 = 165 (игроки +)","valid":true,"id":"seed191"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,47,27],"total":124,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-47-27 = 124 (игроки +)","valid":true,"id":"seed192"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[31,37,30,37,37],"total":172,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 31-37-30-37-37 = 172 (игроки +)","valid":true,"id":"seed193"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed194"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[37,49,27,45,37],"total":195,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 37-49-27-45-37 = 195 (игроки +)","valid":true,"id":"seed195"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed196"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,34,34,50,45],"total":213,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 50-34-34-50-45 = 213 (игроки +)","valid":true,"id":"seed197"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed198"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,26,18,29,32],"total":155,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-26-18-29-32 = 155 (игроки +)","valid":true,"id":"seed199"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed200"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,29,43,50,41],"total":213,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-29-43-50-41 = 213 (игроки +)","valid":true,"id":"seed201"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,40,21],"total":111,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-40-21 = 111","valid":true,"id":"seed202"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[36,37,31,44,50],"total":198,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 36-37-31-44-50 = 198 (игроки +)","valid":true,"id":"seed203"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,45,50],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-45-50 = 145 (игроки +)","valid":true,"id":"seed204"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[43,45,27,50,45],"total":210,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 43-45-27-50-45 = 210 (игроки +)","valid":true,"id":"seed205"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed206"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[44,34,42,45,46],"total":211,"sumOk":true,"road":-7,"sugg":false,"raw":"8 - ПН - Риг-Умбр-Сол-Тен-Люм - 44-34-42-45-46 = 211 (игроки +) по дороге -7","valid":true,"id":"seed207"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed208"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[42,48,27,41,40],"total":198,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Риг-Умбр-Сол-Тен-Люм - 42-48-27-41-40 = 198 (игроки +)","valid":true,"id":"seed209"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed210"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[28,43,25,38,31],"total":156,"sumOk":false,"road":-2,"sugg":false,"raw":"8 - СР - Риг-Умбр-Сол-Тен-Люм - 28-43-25-38-31 = 156 (игроки +) по дороге -2","valid":false,"id":"seed211"},{"acc":"Paskuda","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,35,50],"total":135,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-35-50 = 135 (игроки +) - 8 - ЧТ - Риг-Умбр-Сол-Тен-Люм - 39-46-29-39-43 = 196 (игроки +)","valid":true,"id":"seed212"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,38],"total":138,"sumOk":true,"road":-20,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-38 = 138 (игроки +) - 8 - ЧТ - Риг-Умбр-Сол-Тен-Люм - 38-39-7-44-36 = 164 (игроки +) по дороге -20","valid":true,"id":"seed213"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed214"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[23,35,35,44,28],"total":165,"sumOk":true,"road":-29,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 23-35-35-44-28 = 165 (игроки +) по дороге -29","valid":true,"id":"seed215"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed216"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,29,50,50,43],"total":206,"sumOk":true,"road":-16,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 34-29-50-50-43 = 206 (игроки +) по дороге -16","valid":true,"id":"seed217"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed218"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[37,26,25,44,45],"total":177,"sumOk":true,"road":-31,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 37-26-25-44-45 = 177 (игроки +) по дороге -31","valid":true,"id":"seed219"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,34],"total":134,"sumOk":true,"road":-4,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн -50-50-34 = 134 (игроки +) - 8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 36-27-15-44-50 = 172 (игроки +) по дороге -4","valid":true,"id":"seed220"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +) - 8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 46-26-32-50-41 = 195 (игроки +)","valid":true,"id":"seed221"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed222"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[45,48,21,45,44],"total":203,"sumOk":true,"road":-42,"sugg":false,"raw":"ПН - 8 - Риг-Умбр-Сол-Тен-Люм - 45-48-21-45-44 = 203 (игроки +) по дороге -42","valid":true,"id":"seed223"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed224"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[38,50,20,45,46],"total":199,"sumOk":true,"road":-20,"sugg":false,"raw":"ВТ - 8 - Риг-Умбр-Сол-Тен-Люм - 38-50-20-45-46 = 199 (игроки +) по дороге -20","valid":true,"id":"seed225"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[44,50,12],"total":108,"sumOk":false,"road":null,"sugg":false,"raw":"СР - 7 - Риг-Умбр-Сол-Тен-Люм - 44-50-12 = 108 (игроки +)","valid":false,"id":"seed226"},{"acc":"Paskuda","wk":"B","st":8,"day":"СР","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[38,30,17,40,43],"total":168,"sumOk":true,"road":-17,"sugg":false,"raw":"СР - 8 - Риг-Умбр-Сол-Тен-Люм - 38-30-17-40-43 = 168 (игроки +) по дороге -17","valid":true,"id":"seed227"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,37,45],"total":132,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ -7 - Мол-Мор-Ара-Тен-Игн - 50-37-45 - 132 (игроки +)","valid":true,"id":"seed228"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[41,46,34,46,25],"total":192,"sumOk":true,"road":-12,"sugg":false,"raw":"ЧТ - 8 -  Риг-Умбр-Сол-Тен-Люм - 41-46-34-46-25 = 192 (игроки +) по дороге -12","valid":true,"id":"seed229"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,34],"total":134,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-34 = 134 (игроки +)","valid":true,"id":"seed230"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[46,43,28,44,36],"total":197,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 8 - Риг-Умбр-Сол-Тен-Люм - 46-43-28-44-36 = 197 (игроки +)","valid":true,"id":"seed231"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed232"},{"acc":"Romashka","wk":"B","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[43,32,31,50,49],"total":215,"sumOk":false,"road":-38,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 43-32-31-50-49= 215 (игроки +) по дороге -38","valid":false,"id":"seed233"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed234"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,28,22,50,38],"total":188,"sumOk":true,"road":-38,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-28-22-50-38 = 188 (игроки +) по дороге -38","valid":true,"id":"seed235"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,49],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-49 = 149 (игроки +)","valid":true,"id":"seed236"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,43,20,50,45],"total":208,"sumOk":true,"road":-2,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-43-20-50-45 = 208 (игроки +) по дороге -2","valid":true,"id":"seed237"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed238"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,27,22,47,45],"total":175,"sumOk":true,"road":-16,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 34-27-22-47-45 = 175 (игроки +) по дороге -16","valid":true,"id":"seed239"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed240"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[46,26,17,50,45],"total":184,"sumOk":true,"road":-32,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 46-26-17-50-45 = 184 (игроки +) по дороге -32","valid":true,"id":"seed241"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed242"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[25,50,15,42,35],"total":167,"sumOk":true,"road":-6,"sugg":false,"raw":"8 - ПН - Риг-Умбр-Сол-Тен-Люм - 25-50-15-42-35 = 167 (игроки +) по дороге -6","valid":true,"id":"seed243"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,38],"total":141,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-38 = 141 (игроки +)","valid":false,"id":"seed244"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Риг-Мор-Умбра-Сол-Тен","nums":[38,46,19,43,34],"total":180,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Риг-Мор-Умбра-Сол-Тен - 38-46-19-43-34 = 180 (игроки +)","valid":true,"id":"seed245"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed246"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[26,50,6,48,36],"total":166,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 26-50-6-48-36 = 166 (игроки +)","valid":true,"id":"seed247"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,43,27],"total":121,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-43-27 = 121 (игроки +)","valid":false,"id":"seed248"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[39,33,21,38,42],"total":173,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 39-33-21-38-42 = 173 (игроки +)","valid":true,"id":"seed249"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,30],"total":130,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 50-50-30 = 130 (игроки +)","valid":true,"id":"seed250"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[45,30,24,44,46],"total":189,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 45-30-24-44-46 = 189 (игроки +)","valid":true,"id":"seed251"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed252"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[45,32,15,50,45],"total":187,"sumOk":true,"road":-6,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 45-32-15-50-45 = 187 (игроки +) по дороге -6","valid":true,"id":"seed253"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,40,50],"total":140,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-40-50 = 140 (игроки +)","valid":true,"id":"seed254"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,27,30,47,43],"total":197,"sumOk":true,"road":-16,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-27-30-47-43 = 197 (игроки +) по дороге -16","valid":true,"id":"seed255"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed256"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,29,35,50,45],"total":209,"sumOk":true,"road":-20,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-29-35-50-45 = 209 (игроки +) по дороге -20","valid":true,"id":"seed257"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,41,19],"total":110,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-41-19 = 110","valid":true,"id":"seed258"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,35,28,50,50],"total":213,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-35-28-50-50 = 213 (игроки +)","valid":true,"id":"seed259"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,45,41],"total":136,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-45-41 = 136 (игроки +)","valid":true,"id":"seed260"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,43,48,48,38],"total":227,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-43-48-48-38 = 227 (игроки +)","valid":true,"id":"seed261"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,45],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-45 = 145 (игроки +)","valid":true,"id":"seed262"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[44,30,20,50,46],"total":190,"sumOk":true,"road":-21,"sugg":false,"raw":"8 - ПН - Риг-Умбр-Сол-Тен-Люм - 44-30-20-50-46 = 190 (игроки +) по дороге -21","valid":true,"id":"seed263"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed264"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[44,50,27,40,32],"total":193,"sumOk":true,"road":-3,"sugg":false,"raw":"8 - ВТ - Риг-Умбр-Сол-Тен-Люм - 44-50-27-40-32 = 193 (игроки +) по дороге -3","valid":true,"id":"seed265"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed266"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[29,28,22,37,39],"total":155,"sumOk":true,"road":-2,"sugg":false,"raw":"8 - СР - Мол-Умбр-Ара-Тен-Игн - 29-28-22-37-39 = 155 (игроки +) по дороге -2","valid":true,"id":"seed267"},{"acc":"Paskuda","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +) - 8 - ЧТ - Риг-Умбр-Сол-Тен-Люм - 40-46-42-39-43 = 210 (игроки +)","valid":true,"id":"seed268"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,48,31],"total":129,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Кер-Ара-Тен-Игн - 50-48-31 = 129 (игроки +) - 8 - ЧТ - Мол-Ашер-Сол-Ара-Люм - 32-15-22-35-18 = 122 (игроки +)","valid":true,"id":"seed269"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed270"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[47,43,17,50,39],"total":197,"sumOk":false,"road":-19,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 47-43-17-50-39 = 197 (игроки +) по дороге -19","valid":false,"id":"seed271"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed272"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[35,29,25,50,45],"total":186,"sumOk":false,"road":-2,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 35-29-25-50-45 = 186 (игроки +) по дороге -2","valid":false,"id":"seed273"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed274"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,26,30,44,45],"total":195,"sumOk":true,"road":-29,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-26-30-44-45 = 195 (игроки +) по дороге -29","valid":true,"id":"seed275"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,47],"total":147,"sumOk":true,"road":-21,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн -50-50-47 = 147 (игроки +) - 8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 43-27-10-50-50 = 189 (игроки +) по дороге -21","valid":true,"id":"seed276"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +) - 8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 38-26-28-42-44 = 178 (игроки +) дороге -21-8","valid":true,"id":"seed277"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed278"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[45,44,22,44,35],"total":190,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 8 - Риг-Умбр-Сол-Тен-Люм - 45-44-22-44-35 = 190 (игроки +)","valid":true,"id":"seed279"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed280"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[39,50,26,50,46],"total":211,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 8 - Риг-Умбр-Сол-Тен-Люм - 39-50-26-50-46 = 211 (игроки +)","valid":true,"id":"seed281"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Мол-Кер-Ара-Тен-Игн","nums":[50,37,49],"total":136,"sumOk":true,"road":null,"sugg":false,"raw":"СР - 7 - Мол-Кер-Ара-Тен-Игн - 50-37-49 = 136 (игроки +)","valid":true,"id":"seed282"},{"acc":"Paskuda","wk":"B","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[31,49,19,41,46],"total":186,"sumOk":true,"road":null,"sugg":false,"raw":"СР - 8 - Мол-Умбра-Ара-Тен-Игн - 31-49-19-41-46 = 186 (игроки +)","valid":true,"id":"seed283"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[35,50,50],"total":135,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ -7 - Мол-Мор-Ара-Тен-Игн - 35-50-50 - 135 (игроки +)","valid":true,"id":"seed284"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[41,46,12,47,25],"total":171,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ - 8 -  Риг-Умбр-Сол-Тен-Люм - 41-46-12-47-25 = 171 (игроки +)","valid":true,"id":"seed285"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 7 - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed286"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[46,43,28,42,23],"total":181,"sumOk":false,"road":null,"sugg":false,"raw":"ПТ - 8 - Риг-Умбр-Сол-Тен-Люм - 46-43-28-42-23 = 181 (игроки +)","valid":false,"id":"seed287"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,44],"total":144,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-44 = 144 (игроки +)","valid":true,"id":"seed288"},{"acc":"Romashka","wk":"B","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[43,33,25,48,46],"total":195,"sumOk":true,"road":-3,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 43-33-25-48-46= 195 (игроки +) по дороге -3","valid":true,"id":"seed289"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed290"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[22,28,17,50,45],"total":162,"sumOk":true,"road":-42,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 22-28-17-50-45 = 162 (игроки +) по дороге -42","valid":true,"id":"seed291"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed292"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,43,21,50,44],"total":208,"sumOk":true,"road":-4,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-43-21-50-44 = 208 (игроки +) по дороге -4","valid":true,"id":"seed293"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,49],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-49 = 149 (игроки +)","valid":true,"id":"seed294"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,27,22,47,50],"total":180,"sumOk":true,"road":-2,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 34-27-22-47-50 = 180  (игроки +) по дороге -2","valid":true,"id":"seed295"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed296"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[46,26,50,50,46],"total":218,"sumOk":true,"road":-10,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 46-26-50-50-46 = 218 (игроки +) по дороге -10","valid":true,"id":"seed297"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,43],"total":143,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-43 = 143 (игроки +)","valid":true,"id":"seed298"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[35,33,12,42,30],"total":152,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Риг-Мор-Сол-Эдем-Тен - 35-33-12-42-30 = 152 (игроки +)","valid":true,"id":"seed299"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,38],"total":138,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-38 = 138 (игроки +)","valid":true,"id":"seed300"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[39,48,19,46,34],"total":186,"sumOk":true,"road":-7,"sugg":false,"raw":"8 - ВТ - Риг-Умбра-Сол-Тен-Люм - 39-48-19-46-34 = 186 (игроки +) по дороге -7","valid":true,"id":"seed301"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed302"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,33,0,50,30],"total":163,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Риг-Мор-Сол-Эдем-Тен - 50-33-0-50-30 = 163 (игроки +)","valid":true,"id":"seed303"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,38,39],"total":127,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ара-Тен-Игн - 50-38-39 = 127","valid":true,"id":"seed304"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,50,48],"total":148,"sumOk":true,"road":null,"sugg":true,"raw":"7 - ЧТ - Риг-Мор-Сол-Эдем-Тен - 50-50-48 = 148 (игроки +","valid":true,"id":"seed305"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[31,34,25,37,37],"total":164,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 31-34-25-37-37 = 164 (игроки +)","valid":true,"id":"seed306"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed307"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[37,49,21,44,37],"total":188,"sumOk":true,"road":-12,"sugg":false,"raw":"8 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 37-49-21-44-37 = 188 (игроки +) по дороге -12","valid":true,"id":"seed308"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed309"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,30,14,50,41],"total":185,"sumOk":true,"road":-28,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 50-30-14-50-41 = 185 (игроки +) по дороге -28","valid":true,"id":"seed310"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,46],"total":146,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-46 = 146 (игроки +)","valid":true,"id":"seed311"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,27,16,50,43],"total":186,"sumOk":true,"road":-4,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-27-16-50-43 = 186 (игроки +) по дороге -4","valid":true,"id":"seed312"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed313"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,29,32,50,41],"total":202,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-29-32-50-41 = 202 (игроки +)","valid":true,"id":"seed314"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,49,28],"total":127,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-49-28 = 127","valid":true,"id":"seed315"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,32,26,50,50],"total":208,"sumOk":true,"road":-4,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-32-26-50-50 = 208 (игроки +) по дороге -4","valid":true,"id":"seed316"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,45,40],"total":130,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-45-40 = 130 (игроки +)","valid":false,"id":"seed317"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[46,45,45,48,38],"total":222,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 46-45-45-48-38 = 222 (игроки +)","valid":true,"id":"seed318"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed319"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[44,50,27,40,432],"total":187,"sumOk":false,"road":null,"sugg":false,"raw":"8 - ПН - Риг-Умбр-Сол-Тен-Люм - 44-50-27-40-432 = 187","valid":false,"id":"seed320"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed321"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[44,50,27,40,32],"total":193,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ - Риг-Умбр-Сол-Тен-Люм - 44-50-27-40-32 = 193 (игроки +)","valid":true,"id":"seed322"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed323"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Риг-Мор-Сол-Тен-Люм","nums":[50,30,27,40,25],"total":172,"sumOk":true,"road":-2,"sugg":false,"raw":"8 - СР - Риг-Мор-Сол-Тен-Люм - 50-30-27-40-25 = 172 (игроки +) по дороге -2","valid":true,"id":"seed324"},{"acc":"Paskuda","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed325"},{"acc":"Paskuda","wk":"A","st":8,"day":"ЧТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[26,44,21,38,44],"total":173,"sumOk":true,"road":-3,"sugg":false,"raw":"8 - ЧТ - Риг-Умбр-Сол-Тен-Люм - 26-44-21-38-44 = 173 (игроки +) по дороге -3","valid":true,"id":"seed326"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[50,48,31],"total":129,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Риг-Умбр-Сол-Тен-Люм - 50-48-31 = 129 (игроки +) - 8 - ЧТ - Риг-Умбр-Сол-Тен-Люм - 44-50-0-13-12 = 119 (игроки +)","valid":true,"id":"seed327"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed328"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[33,43,17,50,39],"total":182,"sumOk":true,"road":-8,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ара-Тен-Игн - 33-43-17-50-39 = 182 (игроки +) по дороге -8","valid":true,"id":"seed329"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed330"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,29,22,50,46],"total":181,"sumOk":true,"road":-4,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 34-29-22-50-46 = 181 (игроки +) по дороге -4","valid":true,"id":"seed331"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed332"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,26,14,50,45],"total":185,"sumOk":true,"road":-1,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 50-26-14-50-45 = 185 (игроки +) по дороге -1","valid":true,"id":"seed333"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,33],"total":133,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн -50-50-33 = 133 (игроки +)","valid":true,"id":"seed334"},{"acc":"Romashka","wk":"A","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,27,32,50,35],"total":194,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-27-32-50-35 = 194 (игроки +)","valid":true,"id":"seed335"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed336"},{"acc":"Romashka","wk":"A","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,26,14,47,37],"total":174,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-26-14-47-37 = 174 (игроки +)","valid":true,"id":"seed337"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed338"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[30,40,15,45,41],"total":171,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 8 - Риг-Умбр-Сол-Тен-Люм - 30-40-15-45-41 = 171 (игроки +)","valid":true,"id":"seed339"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed340"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[28,50,36,45,45],"total":204,"sumOk":true,"road":-2,"sugg":false,"raw":"ВТ - 8 - Риг-Умбр-Сол-Тен-Люм - 28-50-36-45-45 = 204 (игроки +) по дороге -2","valid":true,"id":"seed341"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Брут-Мор-Сол-Тен-Люм","nums":[50,50,41],"total":141,"sumOk":true,"road":-65,"sugg":false,"raw":"СР - 7 - Брут-Мор-Сол-Тен-Люм - 50-50-41 = 141 (игроки +) Риг-Мор-Умбра-Сол-Тен - 45-40-11-50-35 = 181 (игроки +) по дороге -65","valid":true,"id":"seed342"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[35,50,50],"total":135,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ -7 - Мол-Мор-Ара-Тен-Игн - 35-50-50 - 135 (игроки +)","valid":true,"id":"seed343"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[41,46,12,47,25],"total":171,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ - 8 -  Риг-Умбр-Сол-Тен-Люм - 41-46-12-47-25 = 171 (игроки +)","valid":true,"id":"seed344"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 7 - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed345"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[46,43,28,42,23],"total":181,"sumOk":false,"road":null,"sugg":false,"raw":"ПТ - 8 - Риг-Умбр-Сол-Тен-Люм - 46-43-28-42-23 = 181 (игроки +)","valid":false,"id":"seed346"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,39,50],"total":144,"sumOk":false,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-39-50 = 144 (игроки +)","valid":false,"id":"seed347"},{"acc":"Romashka","wk":"B","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[35,32,15,48,45],"total":175,"sumOk":true,"road":-8,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 35-32-15-48-45= 175 (игроки +) по дороге -8","valid":true,"id":"seed348"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed349"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,30,17,48,42],"total":195,"sumOk":false,"road":-15,"sugg":false,"raw":"8 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-30-17-48-42 = 195 (игроки +) по дороге -15","valid":false,"id":"seed350"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed351"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,42,214,50,31],"total":187,"sumOk":false,"road":-32,"sugg":false,"raw":"8 - СР - Мол-Ашер-Умбра-Ара-Тен  - 50-42-214-50-31 = 187 (игроки +) по дороге -32","valid":false,"id":"seed352"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,49],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-49 = 149 (игроки +)","valid":true,"id":"seed353"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,27,22,47,50],"total":180,"sumOk":true,"road":-2,"sugg":false,"raw":"8 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 34-27-22-47-50 = 180  (игроки +) по дороге -2","valid":true,"id":"seed354"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed355"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[46,26,50,50,46],"total":218,"sumOk":true,"road":-10,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 46-26-50-50-46 = 218 (игроки +) по дороге -10","valid":true,"id":"seed356"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Ашер-Умбра-Ара-Тен - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed357"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,34,26,48,29],"total":187,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Мол-Ашер-Умбра-Ара-Тен - 50-34-26-48-29 = 187 (игроки +)","valid":true,"id":"seed358"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[37,50,27],"total":114,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 37-50-27 = 114 (игроки +)","valid":true,"id":"seed359"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[39,48,19,46,34],"total":214,"sumOk":false,"road":-7,"sugg":false,"raw":"8 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 39-48-19-46-34 = 214 (игроки +) по дороге -7","valid":false,"id":"seed360"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,49,50],"total":149,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Ашер-Умбра-Ара-Тен - 50-49-50 = 149 (игроки +)","valid":true,"id":"seed361"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,33,50,50,29],"total":212,"sumOk":true,"road":-24,"sugg":false,"raw":"8 - СР - Мол-Ашер-Умбра-Ара-Тен - 50-33-50-50-29 = 212 (игроки +) по дороге -24","valid":true,"id":"seed362"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,33,13],"total":96,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Ашер-Умбра-Ара-Тен - 50-33-13 = 96","valid":true,"id":"seed363"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,50,48],"total":148,"sumOk":true,"road":null,"sugg":true,"raw":"7 - ЧТ - Риг-Мор-Сол-Эдем-Тен - 50-50-48 = 148 (игроки +","valid":true,"id":"seed364"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,34,19,34,38],"total":175,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Ашер-Умбра-Ара-Тен - 50-34-19-34-38 = 175 (игроки +)","valid":true,"id":"seed365"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed366"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[32,33,25,49,26],"total":165,"sumOk":true,"road":-12,"sugg":false,"raw":"8 - ПТ -  Мол-Ашер-Умбра-Ара-Тен - 32-33-25-49-26 = 165 (игроки +) по дороге -12","valid":true,"id":"seed367"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed368"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,36,14,50,31],"total":181,"sumOk":true,"road":-3,"sugg":false,"raw":"8 - ПН - Мол-Ашер-Умбра-Ара-Тен - 50-36-14-50-31 = 181 (игроки +) по дороге -3","valid":true,"id":"seed369"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed370"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,27,15,50,45],"total":187,"sumOk":true,"road":-19,"sugg":false,"raw":"8 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-27-15-50-45 = 187 (игроки +) по дороге -19","valid":true,"id":"seed371"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed372"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[44,29,13,50,31],"total":167,"sumOk":true,"road":-12,"sugg":false,"raw":"8 - СР - Мол-Умбра-Ара-Тен-Игн - 44-29-13-50-31 = 167 (игроки +) по дороге -12","valid":true,"id":"seed373"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,48,19],"total":117,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Ашер-Умбра-Ара-Тен - 50-48-19 = 117","valid":true,"id":"seed374"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,30,14,46,50],"total":190,"sumOk":true,"road":-51,"sugg":false,"raw":"8 - ЧТ - Мол-Ашер-Умбра-Ара-Тен - 50-30-14-46-50 = 190 (игроки +) по дороге -51","valid":true,"id":"seed375"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,46,50],"total":146,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-46-50 = 146 (игроки +)","valid":true,"id":"seed376"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,41,25,50,35],"total":185,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 34-41-25-50-35 = 185 (игроки +)","valid":true,"id":"seed377"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,17],"total":117,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-17= 117 (игроки +)","valid":true,"id":"seed378"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[44,33,36,48,28],"total":189,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Мол-Ашер-Умбр-Ара-Тен - 44-33-36-48-28= 189","valid":true,"id":"seed379"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed380"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[42,33,21,49,28],"total":173,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ -  Мол-Ашер-Умбр-Ара-Тен - 42-33-21-49-28 = 173 (игроки +)","valid":true,"id":"seed381"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed382"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,30,22,35,25],"total":162,"sumOk":true,"road":-7,"sugg":false,"raw":"8 - СР - Мол-Ашер-Умбр-Ара-Тен - 50-30-22-35-25 = 162 (игроки +) по дороге -7","valid":true,"id":"seed383"},{"acc":"Paskuda","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed384"},{"acc":"Paskuda","wk":"A","st":8,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,32,21,45,28],"total":176,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Ашер-Умбр-Ара-Тен - 50-32-21-45-28 = 176 (игроки +)","valid":true,"id":"seed385"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,43,50],"total":143,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-43-50 = 143 (игроки +)","valid":true,"id":"seed386"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,30,38,44,29],"total":191,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Ашер-Умбр-Ара-Тен - 50-30-38-44-29 = 191 (игроки +)","valid":true,"id":"seed387"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed388"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,32,23,47,42],"total":194,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПН - Мол-Ашер-Умбр-Ара-Тен - 50-32-23-47-42 = 194","valid":true,"id":"seed389"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed390"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[34,29,22,50,46],"total":181,"sumOk":true,"road":-4,"sugg":false,"raw":"8 - ВТ - Мол-Умбра-Ара-Тен-Игн - 34-29-22-50-46 = 181 (игроки +) по дороге -4","valid":true,"id":"seed391"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed392"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,27,23,46,35],"total":181,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Ашер-Умбр-Ара-Тен - 50-27-23-46-35 = 181 (игроки +)","valid":true,"id":"seed393"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Ашер-Умбр-Ара-Тен -50-50-50 = 150 (игроки +)","valid":true,"id":"seed394"},{"acc":"Romashka","wk":"A","st":8,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,27,14,45,50],"total":186,"sumOk":true,"road":-23,"sugg":false,"raw":"8 - ЧТ - Мол-Ашер-Умбр-Ара-Тен - 50-27-14-45-50 = 186 (игроки +) по дороге -23","valid":true,"id":"seed395"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[45,50,50],"total":145,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Ашер-Умбр-Ара-Тен - 45-50-50 = 145 (игроки +)","valid":true,"id":"seed396"},{"acc":"Romashka","wk":"A","st":8,"day":"ПТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,27,14,50,31],"total":172,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Ашер-Умбр-Ара-Тен - 50-27-14-50-31 = 172 (игроки +) по дорого -51","valid":true,"id":"seed397"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,41],"total":141,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-41 = 141 (игроки +)","valid":true,"id":"seed398"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[32,33,18,41,32],"total":156,"sumOk":true,"road":null,"sugg":false,"raw":"ПН - 8 - Мол-Умбра-Ара-Тен-Игн - 32-33-18-41-32 = 156 (игроки +)","valid":true,"id":"seed399"},{"acc":"Paskuda","wk":"B","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 7 - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed400"},{"acc":"Paskuda","wk":"B","st":8,"day":"ВТ","combo":"Риг-Умбра-Сол-Тен-Люм","nums":[28,50,24,48,45],"total":195,"sumOk":true,"road":null,"sugg":false,"raw":"ВТ - 8 - Риг-Умбр-Сол-Тен-Люм - 28-50-24-48-45 = 195 (игроки +)","valid":true,"id":"seed401"},{"acc":"Paskuda","wk":"B","st":7,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,44,50],"total":144,"sumOk":true,"road":null,"sugg":false,"raw":"СР - 7 - Молл-Ашер-Умбра-Ара-Тен - 50-44-50 = 144 (игроки +) Мол-Ашер-Умбра-Ара-Тен - 50-33-50-49-27 = 209 (игроки +)","valid":true,"id":"seed402"},{"acc":"Paskuda","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,37,50],"total":137,"sumOk":true,"road":null,"sugg":false,"raw":"ЧТ -7 - Мол-Мор-Ара-Тен-Игн - 50-37-50 = 137 (игроки +)","valid":true,"id":"seed403"},{"acc":"Paskuda","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[44,33,19,45,32],"total":173,"sumOk":true,"road":-9,"sugg":false,"raw":"ЧТ - 8 -  Мол-Ашер-Умбра-Ара-Тен - 44-33-19-45-32 = 173 (игроки +) по дороге -9","valid":true,"id":"seed404"},{"acc":"Paskuda","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,42],"total":142,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 7 - Мол-Умбра-Ара-Тен-Игн - 50-50-42 = 142 (игроки +)","valid":true,"id":"seed405"},{"acc":"Paskuda","wk":"B","st":8,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[30,21,50,50,27],"total":178,"sumOk":true,"road":null,"sugg":false,"raw":"ПТ - 8 - Мол-Мор-Ашер-Ара-Тен - 30-21-50-50-27 = 178 (игроки +)","valid":true,"id":"seed406"},{"acc":"Romashka","wk":"B","st":7,"day":"ПН","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,39,38],"total":127,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Ашер-Умбра-Ара-Тен - 50-39-38 = 127 (игроки +)","valid":true,"id":"seed407"},{"acc":"Romashka","wk":"B","st":8,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[22,33,14,50,45],"total":164,"sumOk":true,"road":-28,"sugg":false,"raw":"8 - ПН - Мол-Умбра-Ара-Тен-Игн - 22-33-14-50-45= 164 (игроки +) по дороге -28","valid":true,"id":"seed408"},{"acc":"Romashka","wk":"B","st":7,"day":"ВТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed409"},{"acc":"Romashka","wk":"B","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,30,38,50,42],"total":210,"sumOk":true,"road":-12,"sugg":false,"raw":"8 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-30-38-50-42 = 210 (игроки +) по дороге -12","valid":true,"id":"seed410"},{"acc":"Romashka","wk":"B","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed411"},{"acc":"Romashka","wk":"B","st":8,"day":"СР","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,36,50,50,39],"total":225,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Мор-Ашер-Ара-Тен  - 50-36-50-50-39 = 225 (игроки +)","valid":true,"id":"seed412"},{"acc":"Romashka","wk":"B","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed413"},{"acc":"Romashka","wk":"B","st":8,"day":"ЧТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[31,27,26,50,36],"total":170,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ашер-Ара-Тен  - 31-27-26-50-36 = 170  (игроки +)","valid":true,"id":"seed414"},{"acc":"Romashka","wk":"B","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed415"},{"acc":"Romashka","wk":"B","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[31,26,15,50,36],"total":158,"sumOk":true,"road":-7,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 31-26-15-50-36 = 158 (игроки +) по дороге -7","valid":true,"id":"seed416"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПН","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Ашер-Умбра-Ара-Тен - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed417"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПН","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,34,33,34,28],"total":179,"sumOk":true,"road":-10,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ашер-Ара-Тен - 50-34-33-34-28 = 179  (игроки +) по дороге -10","valid":true,"id":"seed418"},{"acc":"Paskuda","wk":"C","st":7,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,34,47],"total":131,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-34-47 = 131 (игроки +)","valid":true,"id":"seed419"},{"acc":"Paskuda","wk":"C","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,33,23,41,23],"total":170,"sumOk":true,"road":-34,"sugg":false,"raw":"8 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-33-23-41-23 = 170 (игроки +) по дороге -34","valid":true,"id":"seed420"},{"acc":"Paskuda","wk":"C","st":7,"day":"СР","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ашер-Ара-Тен - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed421"},{"acc":"Paskuda","wk":"C","st":8,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,34,28,50,31],"total":193,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Ашер-Умбра-Ара-Тен - 50-34-28-50-31 = 193 (игроки +)","valid":true,"id":"seed422"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,37,18],"total":105,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ашер-Ара-Тен - 50-37-18 = 105","valid":true,"id":"seed423"},{"acc":"Paskuda","wk":"C","st":7,"day":"ЧТ","combo":"Риг-Мор-Сол-Эдем-Тен","nums":[50,50,48],"total":148,"sumOk":true,"road":null,"sugg":true,"raw":"7 - ЧТ - Риг-Мор-Сол-Эдем-Тен - 50-50-48 = 148 (игроки +","valid":true,"id":"seed424"},{"acc":"Paskuda","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[48,41,34,31,33],"total":187,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ашер-Ара-Тен - 48-41-34-31-33 = 187 (игроки +)","valid":true,"id":"seed425"},{"acc":"Paskuda","wk":"C","st":7,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[41,44,50],"total":135,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ -  Мол-Умбра-Ара-Тен-Игн - 41-44-50 = 135 (игроки +)","valid":true,"id":"seed426"},{"acc":"Paskuda","wk":"C","st":8,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[42,35,38,36,28],"total":179,"sumOk":true,"road":-26,"sugg":false,"raw":"8 - ПТ -  Мол-Мор-Ашер-Ара-Тен - 42-35-38-36-28 = 179 (игроки +) по дороге -26","valid":true,"id":"seed427"},{"acc":"Romashka","wk":"C","st":7,"day":"ПН","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +) и","valid":true,"id":"seed428"},{"acc":"Romashka","wk":"C","st":8,"day":"ПН","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,32,17,49,25],"total":173,"sumOk":true,"road":-22,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ашер-Ара-Тен - 50-32-17-49-25 =  (игроки +) по дороге -22","valid":true,"id":"seed429"},{"acc":"Romashka","wk":"C","st":7,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,50,39],"total":139,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-50-39 = 139 (игроки +)","valid":true,"id":"seed430"},{"acc":"Romashka","wk":"C","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,27,17,50,27],"total":171,"sumOk":true,"road":-28,"sugg":false,"raw":"8 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 50-27-17-50-27 = 171 (игроки +) по дороге -28","valid":true,"id":"seed431"},{"acc":"Romashka","wk":"C","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,41],"total":141,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-41 = 141 (игроки +)","valid":true,"id":"seed432"},{"acc":"Romashka","wk":"C","st":8,"day":"СР","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,28,16,50,32],"total":176,"sumOk":true,"road":-1,"sugg":false,"raw":"8 - СР - Мол-Мор-Ашер-Ара-Тен - 50-28-16-50-32 = 176 (игроки +) по дороге -1","valid":true,"id":"seed433"},{"acc":"Romashka","wk":"C","st":7,"day":"ЧТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,33,31],"total":114,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Мор-Ашер-Ара-Тен - 50-33-31 = 114","valid":true,"id":"seed434"},{"acc":"Romashka","wk":"C","st":8,"day":"ЧТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,34,37,38,34],"total":193,"sumOk":true,"road":-10,"sugg":false,"raw":"8 - ЧТ - Мол-Мор-Ашер-Ара-Тен - 50-34-37-38-34 = 193 (игроки +) по дороге -10","valid":true,"id":"seed435"},{"acc":"Romashka","wk":"C","st":7,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,50,36],"total":136,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ашер-Ара-Тен - 50-50-36 = 136 (игроки +)","valid":true,"id":"seed436"},{"acc":"Romashka","wk":"C","st":8,"day":"ПТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[48,35,20,50,25],"total":178,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Умбра-Ара-Тен-Игн - 48-35-20-50-25 = 178 (игроки +)","valid":true,"id":"seed437"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ашер-Ара-Тен - 50-50-50= 150 (игроки +)","valid":true,"id":"seed438"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПН","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[31,35,20,50,28],"total":164,"sumOk":true,"road":-1,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ашер-Ара-Тен - 31-35-20-50-28 = 164 по дороге -1","valid":true,"id":"seed439"},{"acc":"Paskuda","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed440"},{"acc":"Paskuda","wk":"A","st":8,"day":"ВТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[27,29,32,41,29],"total":158,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ВТ -  Мол-Мор-Ашер-Ара-Тен - 27-29-32-41-29 = 158 (игроки +)","valid":true,"id":"seed441"},{"acc":"Paskuda","wk":"A","st":7,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed442"},{"acc":"Paskuda","wk":"A","st":8,"day":"СР","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,19,17,50,28],"total":164,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Мор-Ара-Тен-Игн - 50-19-17-50-28 = 164 (игроки +)","valid":true,"id":"seed443"},{"acc":"Paskuda","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,31],"total":131,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Умбра-Ара-Тен-Игн - 50-50-31 = 131 (игроки +)","valid":true,"id":"seed444"},{"acc":"Paskuda","wk":"A","st":8,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,33,17,45,28],"total":173,"sumOk":true,"road":-5,"sugg":false,"raw":"8 - ЧТ - Мол-Ашер-Умбр-Ара-Тен - 50-33-17-45-28 = 173 (игроки +) по дороге -5","valid":true,"id":"seed445"},{"acc":"Paskuda","wk":"A","st":7,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ашер-Ара-Тен - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed446"},{"acc":"Paskuda","wk":"A","st":8,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,21,24,50,25],"total":170,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Мор-Ашер-Ара-Тен - 50-21-24-50-25 = 170 (игроки +)","valid":true,"id":"seed447"},{"acc":"Romashka","wk":"A","st":7,"day":"ПН","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПН - Мол-Мор-Ара-Тен-Игн - 50-50-50= 150 (игроки +)","valid":true,"id":"seed448"},{"acc":"Romashka","wk":"A","st":8,"day":"ПН","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[39,35,16,44,29],"total":184,"sumOk":false,"road":-7,"sugg":false,"raw":"8 - ПН - Мол-Мор-Ашер-Ара-Тен - 39-35-16-44-29= 184 по дороге -7","valid":false,"id":"seed449"},{"acc":"Romashka","wk":"A","st":7,"day":"ВТ","combo":"Мол-Мор-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ВТ - Мол-Мор-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed450"},{"acc":"Romashka","wk":"A","st":8,"day":"ВТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[45,30,24,46,50],"total":195,"sumOk":true,"road":-42,"sugg":false,"raw":"8 - ВТ - Мол-Ашер-Умбра-Ара-Тен - 45-30-24-46-50 = 195 (игроки +) по дороге -42","valid":true,"id":"seed451"},{"acc":"Romashka","wk":"A","st":7,"day":"СР","combo":"Мол-Умбра-Ара-Тен-Игн","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - СР - Мол-Умбра-Ара-Тен-Игн - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed452"},{"acc":"Romashka","wk":"A","st":8,"day":"СР","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,27,25,46,35],"total":183,"sumOk":true,"road":null,"sugg":false,"raw":"8 - СР - Мол-Ашер-Умбра-Ара-Тен - 50-27-25-46-35 = 183 (игроки +)","valid":true,"id":"seed453"},{"acc":"Romashka","wk":"A","st":7,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,40,50],"total":140,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ЧТ - Мол-Ашер-Умбр-Ара-Тен -50-40-50 = 140 (игроки +)","valid":true,"id":"seed454"},{"acc":"Romashka","wk":"A","st":8,"day":"ЧТ","combo":"Мол-Ашер-Умбра-Ара-Тен","nums":[50,27,14,33,36],"total":160,"sumOk":true,"road":-12,"sugg":false,"raw":"8 - ЧТ - Мол-Ашер-Умбр-Ара-Тен - 50-27-14-33-36 = 160 (игроки +) по дороге -12","valid":true,"id":"seed455"},{"acc":"Romashka","wk":"A","st":7,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,50,50],"total":150,"sumOk":true,"road":null,"sugg":false,"raw":"7 - ПТ - Мол-Мор-Ашер-Ара-Тен - 50-50-50 = 150 (игроки +)","valid":true,"id":"seed456"},{"acc":"Romashka","wk":"A","st":8,"day":"ПТ","combo":"Мол-Мор-Ашер-Ара-Тен","nums":[50,27,23,50,31],"total":181,"sumOk":true,"road":null,"sugg":false,"raw":"8 - ПТ - Мол-Мор-Ашер-Ара-Тен - 50-27-23-50-31 = 181 (игроки +)","valid":true,"id":"seed457"}]</script>
+<script>
+(function(){
+  const SEED = JSON.parse(document.getElementById('seed-data').textContent);
+  const LS_KEY = 'ts_user_records_v1';
+  const ACC_KEY = 'ts_accounts_v2';
+  const OV_KEY = 'ts_overrides_v1';
+  const ABIL_KEY = 'ts_abilities_v1';
+  const MY_KEY = 'ts_my_edit_keys_v1';
+
+  function loadJSON(key, fallback){
+    try { const v = JSON.parse(localStorage.getItem(key)); return v==null?fallback:v; } catch(e){ return fallback; }
+  }
+  function saveJSONLocalOnly(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+  // accId (when given) names whose account this particular change belongs to,
+  // so the next sync push can prove the right to make it via that account's
+  // edit key. Calls that touch shared/global data (abilities, theme) omit it.
+  let pendingEditAcc = null;
+  function saveJSON(key, val, accId){
+    saveJSONLocalOnly(key, val);
+    if(accId) pendingEditAcc = accId;
+    scheduleSync();
+  }
+
+  // ---------- Server sync (shared storage across devices/browsers) ----------
+  // The dashboard still reads/writes localStorage first (instant, works offline),
+  // then mirrors the full state to a tiny backend on the user's own server so the
+  // same data shows up on any device. If the server is unreachable, everything
+  // keeps working locally and just retries syncing on the next change/reload.
+  const API_BASE = 'https://94-136-184-214.sslip.io/turnir-api';
+  const API_KEY = 'jLBgRnuJ8oCHHEsviG-u6Uz03qGYT0Zc';
+  const syncStatusEl = document.getElementById('syncStatus');
+  function setSyncStatus(state, text){
+    if(!syncStatusEl) return;
+    syncStatusEl.dataset.state = state;
+    syncStatusEl.textContent = text || '';
+  }
+  let syncTimer = null;
+  function scheduleSync(){
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushStateToServer, 500);
+  }
+  async function pushStateToServer(){
+    setSyncStatus('syncing', '☁ сохранение…');
+    // Which account (if any) this save is for, so the server can check it
+    // against that account's edit key. Cleared immediately so an unrelated
+    // later save (e.g. a theme toggle) doesn't accidentally reuse it.
+    const accId = pendingEditAcc;
+    pendingEditAcc = null;
+    const headers = {'Content-Type':'application/json', 'X-Api-Key': API_KEY};
+    if(accId){
+      headers['X-Account-Id'] = accId;
+      headers['X-Edit-Key'] = myKeys[accId] || '';
+    }
+    try{
+      const res = await fetch(API_BASE + '/state', {
+        method:'POST',
+        headers,
+        body: JSON.stringify({userRecords, accounts, overrides, abilities, theme})
+      });
+      if(!res.ok) throw new Error('http '+res.status);
+      setSyncStatus('ok', '☁ сохранено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+    }catch(e){
+      setSyncStatus('error', '⚠ только локально (нет связи с сервером)');
+    }
+  }
+  async function pullStateFromServer(){
+    setSyncStatus('syncing', '☁ загрузка…');
+    try{
+      const res = await fetch(API_BASE + '/state', {headers:{'X-Api-Key': API_KEY}});
+      if(!res.ok) throw new Error('http '+res.status);
+      const data = await res.json();
+      if(data && typeof data==='object'){
+        if(Array.isArray(data.userRecords)){ userRecords = data.userRecords; saveJSONLocalOnly(LS_KEY, userRecords); }
+        if(Array.isArray(data.accounts)){ accounts = data.accounts; saveJSONLocalOnly(ACC_KEY, accounts); }
+        if(data.overrides && typeof data.overrides==='object'){ overrides = data.overrides; saveJSONLocalOnly(OV_KEY, overrides); }
+        if(data.abilities){ abilities = data.abilities; saveJSONLocalOnly(ABIL_KEY, abilities); }
+        if(data.theme){ theme = data.theme; saveJSONLocalOnly(THEME_KEY, theme); applyTheme(theme); }
+        renderAll();
+        renderAccPanel();
+      }
+      setSyncStatus('ok', '☁ синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+    }catch(e){
+      setSyncStatus('error', '⚠ не удалось связаться с сервером - показаны локальные данные');
+    }
+  }
+
+  // ---------- Theme switcher (auto / light / dark, persisted) ----------
+  const THEME_KEY = 'ts_theme_v1';
+  function applyTheme(t){
+    if(t==='light' || t==='dark'){ document.documentElement.dataset.theme = t; }
+    else { delete document.documentElement.dataset.theme; }
+    const btn = document.getElementById('themeBtnLabel');
+    if(btn) btn.textContent = t==='light' ? 'Светлая' : t==='dark' ? 'Тёмная' : 'Авто';
+  }
+  let theme = loadJSON(THEME_KEY, 'auto');
+  applyTheme(theme);
+  document.getElementById('themeBtn').addEventListener('click', ()=>{
+    theme = theme==='auto' ? 'light' : theme==='light' ? 'dark' : 'auto';
+    saveJSON(THEME_KEY, theme);
+    applyTheme(theme);
+  });
+
+  let userRecords = loadJSON(LS_KEY, []);
+  let overrides = loadJSON(OV_KEY, {});
+  let accounts = loadJSON(ACC_KEY, null);
+  if(!accounts){
+    accounts = [
+      {id:'Paskuda', label:'Paskuda', pal:0},
+      {id:'Romashka', label:'Ромашка', pal:1}
+    ];
+    saveJSON(ACC_KEY, accounts);
+  }
+
+  // ---------- Who may edit what ----------
+  // Everyone opens the exact same dashboard link and can VIEW every account.
+  // Editing a given account's own records (saving results, fixing/excluding
+  // log entries, renaming/deleting that account) requires that account's
+  // PIN code, which its creator picks for themselves (see addAccBtn below).
+  // Entering the right account + PIN once, in the "Войти" box, remembers it
+  // in this browser (localStorage) so it isn't asked again here.
+  let myKeys = loadJSON(MY_KEY, {});
+  // Backwards compatible with the older-style personal link
+  // (.../turnir-stihiy/?grant=accountId:key) from before the PIN login box
+  // existed, in case anyone still has one of those bookmarked.
+  (function claimKeyFromUrl(){
+    const params = new URLSearchParams(location.search);
+    const grants = params.getAll('grant');
+    if(!grants.length) return;
+    grants.forEach(g=>{
+      const i = g.indexOf(':');
+      if(i<0) return;
+      const acc = decodeURIComponent(g.slice(0,i)), key = g.slice(i+1);
+      if(acc && key) myKeys[acc] = key;
+    });
+    saveJSONLocalOnly(MY_KEY, myKeys);
+    params.delete('grant');
+    const rest = params.toString();
+    history.replaceState(null, '', location.pathname + (rest?'?'+rest:''));
+  })();
+  function canEdit(accId){ return !!(accId && myKeys[accId]); }
+  async function loginWithPin(accId, pin){
+    try{
+      const res = await fetch(API_BASE + '/login?acc=' + encodeURIComponent(accId), {
+        headers: {'X-Api-Key': API_KEY, 'X-Edit-Key': pin}
+      });
+      if(!res.ok) return false;
+      myKeys[accId] = pin;
+      saveJSONLocalOnly(MY_KEY, myKeys);
+      return true;
+    }catch(e){ return false; }
+  }
+
+  const WEEKS = [['A','А'],['B','В'],['C','С']];
+  const DAYS = [['ПН','ПН'],['ВТ','ВТ'],['СР','СР'],['ЧТ','ЧТ'],['ПТ','ПТ']];
+  const STAGES = [7,8];
+
+  // ---------- Elemental "навыки влияния" (Первородный / Элементальный) ----------
+  const ELEMENTS = ['Земля','Вода','Огонь','Свет','Тьма'];
+  const STAGE_ELEMENTS = { 7:['Земля','Вода','Огонь'], 8:['Земля','Вода','Огонь','Свет','Тьма'] };
+
+  // Каталог названий из базы знаний игры (support-hwde.nexters.com, "Affinity Skills: Details").
+  // Огонь/Вода/Земля - названия элементальных навыков подтверждены. Для Света/Тьмы и для всех
+  // первородных навыков официальная база не указывает прямую привязку к стихии - поэтому ниже
+  // даны все известные варианты «как есть», отмеченные «?», и всегда есть пункт «Другое…» для
+  // ручного ввода, если в игре у вас другое название.
+  const PRIMAL_CANDIDATES = [
+    {ru:'Тройной цикл', en:'Triple Cycle'},
+    {ru:'Пульс древних', en:'Pulse of the Ancients'},
+    {ru:'Первородное рвение', en:'Primal Zeal'},
+    {ru:'Эхо эгиды', en:'Echo Aegis'},
+    {ru:'Зов стихий', en:'Call of the Elements'},
+  ];
+  const ELEMENTAL_CANDIDATES = {
+    'Огонь': [{ru:'Танец пламени', en:'Flame Dance', sure:true}],
+    'Вода':  [{ru:'Шёпот глубин', en:'The Depths Whisper', sure:true}],
+    'Земля': [{ru:'Гул скал', en:'Murmur of the Crags', sure:true}],
+    'Свет':  [
+      {ru:'Вспышка новой', en:'Nova Flare', sure:false},
+      {ru:'Гравитационная аномалия', en:'Gravitational Anomaly', sure:false},
+      {ru:'Звёздная пыль', en:'Star Dust', sure:false},
+    ],
+    'Тьма':  [
+      {ru:'Гравитационная аномалия', en:'Gravitational Anomaly', sure:false},
+      {ru:'Вспышка новой', en:'Nova Flare', sure:false},
+      {ru:'Звёздная пыль', en:'Star Dust', sure:false},
+    ],
+  };
+  function candidatesFor(kind, k){ return kind==='prim' ? PRIMAL_CANDIDATES : (ELEMENTAL_CANDIDATES[k]||[]); }
+
+  function defaultAbilities(){
+    const o = {};
+    ELEMENTS.forEach(k=>{ o[k] = {prim:{name:'',rank:1}, elem:{name:'',rank:1}}; });
+    return o;
+  }
+  let abilities = loadJSON(ABIL_KEY, null) || defaultAbilities();
+  ELEMENTS.forEach(k=>{
+    if(!abilities[k]) abilities[k] = {prim:{name:'',rank:1}, elem:{name:'',rank:1}};
+    if(!abilities[k].prim) abilities[k].prim = {name:'',rank:1};
+    if(!abilities[k].elem) abilities[k].elem = {name:'',rank:1};
+  });
+
+  function rankOptions(sel){
+    let s='';
+    for(let i=1;i<=6;i++) s += `<option value="${i}" ${Number(sel)===i?'selected':''}>${i}</option>`;
+    return s;
+  }
+
+  function abilSelectHtml(k, kind, current){
+    const cands = candidatesFor(kind, k);
+    const isKnown = cands.some(c=>c.ru===current);
+    const isCustom = !!current && !isKnown;
+    let opts = `<option value="">-</option>`;
+    cands.forEach(c=>{
+      opts += `<option value="${c.ru}" ${current===c.ru?'selected':''}>${c.ru}${c.sure===false?' ?':''}</option>`;
+    });
+    opts += `<option value="__custom__" ${isCustom?'selected':''}>Другое…</option>`;
+    return `<select class="abil-input abil-select" data-el="${k}" data-kind="${kind}" data-field="name">${opts}</select>
+      <input type="text" class="abil-input abil-custom" data-el="${k}" data-kind="${kind}" data-field="name-custom"
+        value="${isCustom ? current.replace(/"/g,'&quot;') : ''}" placeholder="своё название"
+        style="${isCustom?'':'display:none;'}">`;
+  }
+
+  function abilInfoTipHtml(kind, k){
+    const cands = candidatesFor(kind, k);
+    const title = kind==='prim' ? 'Первородные умения' : `Элементальные умения - ${k}`;
+    const rows = cands.map(c=>`${c.ru} <span class="tip-en">(${c.en})</span>${c.sure===false?' <span class="tip-unsure">?</span>':''}`).join('<br>');
+    const note = kind==='prim'
+      ? 'База знаний игры не привязывает эти умения к конкретной стихии - выберите то, что видите у себя, или впишите своё.'
+      : (cands.some(c=>c.sure===false) ? 'Официально не подтверждено, какое из умений относится именно к этой стихии - сверьтесь со своей игрой.' : 'Подтверждено базой знаний игры.');
+    return `<b>${title}</b>${rows}<span class="tip-note">${note}</span>`;
+  }
+
+  function renderAbilPanel(){
+    const root = document.getElementById('abilRows');
+    root.innerHTML = ELEMENTS.map(k=>{
+      const a = abilities[k];
+      return `
+      <div class="abil-row">
+        <b>${k}</b>
+        <div class="abil-sub">
+          <span class="mini-label">Первородный <span class="info-dot" tabindex="0">i<span class="info-tip">${abilInfoTipHtml('prim',k)}</span></span></span>
+          ${abilSelectHtml(k,'prim',a.prim.name)}
+          <select class="abil-input" data-el="${k}" data-kind="prim" data-field="rank">${rankOptions(a.prim.rank)}</select>
+        </div>
+        <div class="abil-sub">
+          <span class="mini-label">Элементальный <span class="info-dot" tabindex="0">i<span class="info-tip">${abilInfoTipHtml('elem',k)}</span></span></span>
+          ${abilSelectHtml(k,'elem',a.elem.name)}
+          <select class="abil-input" data-el="${k}" data-kind="elem" data-field="rank">${rankOptions(a.elem.rank)}</select>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('abilEditBtn').addEventListener('click', ()=>{
+    const panel = document.getElementById('abilPanel');
+    panel.style.display = panel.style.display==='none' ? 'block' : 'none';
+    renderAbilPanel();
+  });
+
+  // Переключение видимости поля «своё название» при выборе «Другое…» в выпадающем списке.
+  document.getElementById('abilRows').addEventListener('change', (e)=>{
+    if(!e.target.classList.contains('abil-select')) return;
+    const k = e.target.dataset.el, kind = e.target.dataset.kind;
+    const custom = document.querySelector(`.abil-custom[data-el="${k}"][data-kind="${kind}"]`);
+    if(custom){
+      custom.style.display = e.target.value==='__custom__' ? '' : 'none';
+      if(e.target.value==='__custom__') custom.focus();
+    }
+  });
+
+  document.getElementById('abilSaveBtn').addEventListener('click', ()=>{
+    ELEMENTS.forEach(k=>{
+      ['prim','elem'].forEach(kind=>{
+        const sel = document.querySelector(`select.abil-select[data-el="${k}"][data-kind="${kind}"]`);
+        const custom = document.querySelector(`.abil-custom[data-el="${k}"][data-kind="${kind}"]`);
+        const rankSel = document.querySelector(`select[data-el="${k}"][data-kind="${kind}"][data-field="rank"]`);
+        if(!sel || !rankSel) return;
+        let name = sel.value === '__custom__' ? (custom ? custom.value.trim() : '') : sel.value;
+        abilities[k][kind].name = name;
+        abilities[k][kind].rank = parseInt(rankSel.value,10)||1;
+      });
+    });
+    saveJSON(ABIL_KEY, abilities);
+    renderAll();
+  });
+
+  function abilitiesSummaryHtml(st){
+    const els = STAGE_ELEMENTS[st] || [];
+    const parts = els.map(k=>{
+      const a = abilities[k];
+      const bits = [];
+      if(a.prim.name) bits.push(`${a.prim.name} (ранг ${a.prim.rank})`);
+      if(a.elem.name) bits.push(`${a.elem.name} (ранг ${a.elem.rank})`);
+      if(!bits.length) return '';
+      return `<div><b>${k}:</b> ${bits.join(' · ')}</div>`;
+    }).filter(Boolean);
+    if(!parts.length) return '';
+    return `<div class="abil-block" title="Навыки влияния, настроенные для стихий этого этапа">
+      <div class="mini-label" style="margin-bottom:4px;">Умения влияния</div>
+      ${parts.join('')}
+    </div>`;
+  }
+
+  const LEGEND = [
+    ['Мол','Молох'],['Мор','Мор'],['Ара','Араджи'],['Тен','Тенебрис'],['Игн','Игнис'],
+    ['Риг','Ригель'],['Сол','Солярис'],['Эдем','Эдем'],['Кер','Керос'],['Ашер','Ашерона'],
+    ['Умбра','Умбра'],['Верд','Вердок'],['Люм','Люмира'],['Авал','Авалон'],['Брут','Брустар'],
+    ['Ияр','Ияри']
+  ];
+
+  function currentDayKey(){
+    // JS getDay(): 0=Sun,1=Mon..6=Sat. Game week is Mon-Fri; weekends fall back to Monday.
+    const map = {1:'ПН',2:'ВТ',3:'СР',4:'ЧТ',5:'ПТ'};
+    return map[new Date().getDay()] || 'ПН';
+  }
+
+  let state = { wk:'A', day: currentDayKey(), acc: accounts.length ? accounts[0].id : null };
+  let editingId = null; // row currently being edited, in either history or quality table
+
+  function accById(id){ return accounts.find(a=>a.id===id); }
+  function accLabel(id){ const a = accById(id); return a ? a.label : id; }
+  function accColor(a){ return 'var(--pal-'+(a.pal%8)+')'; }
+
+  function slugify(label){
+    let base = label.trim().replace(/\s+/g,'-').replace(/[^\p{L}\p{N}_-]/gu,'') || 'acc';
+    let id = base, n = 1;
+    while(accounts.some(a=>a.id===id)){ id = base+'-'+(++n); }
+    return id;
+  }
+
+  // ---------- Data layer ----------
+  function effectiveSeed(){
+    return SEED.map(r=>{
+      const o = overrides[r.id];
+      if(!o) return r;
+      const nums = o.nums || r.nums;
+      const combo = o.combo || r.combo;
+      const total = nums.reduce((a,b)=>a+b,0);
+      const excluded = !!o.excluded;
+      return Object.assign({}, r, {
+        combo, nums, total, sumOk:true, valid: excluded ? false : true,
+        overridden:true, excluded
+      });
+    });
+  }
+
+  function allRecords(){ return effectiveSeed().concat(userRecords); }
+
+  function slotRecords(acc, wk, st, day){
+    return allRecords().filter(r => r.acc===acc && r.wk===wk && r.st===st && r.day===day);
+  }
+
+  function bestAndAlt(acc, wk, st, day){
+    const recs = slotRecords(acc, wk, st, day);
+    if(!recs.length) return {best:null, alt:null, all:[]};
+    // only trust records whose points sum matches the stated total (and are within
+    // plausible per-element / per-stage bounds) when picking a recommendation -
+    // a handful of entries in the source log had typo'd numbers, and a manually
+    // excluded record should never be recommended either.
+    let pool = recs.filter(r => r.valid !== false);
+    if(!pool.length) pool = recs; // fall back rather than show nothing
+    const byCombo = {};
+    for(const r of pool){
+      if(!byCombo[r.combo] || r.total > byCombo[r.combo].total) byCombo[r.combo] = r;
+    }
+    const sorted = Object.values(byCombo).sort((a,b)=>b.total-a.total);
+    return {best: sorted[0]||null, alt: sorted[1]||null, all: recs.slice().sort((a,b)=>b.total-a.total)};
+  }
+
+  function dayFull(d){ return {ПН:'Понедельник',ВТ:'Вторник',СР:'Среда',ЧТ:'Четверг',ПТ:'Пятница'}[d]||d; }
+  function wkFull(w){ return {A:'А',B:'В',C:'С'}[w]||w; }
+
+  // ---------- Sliding pill indicator (tabs / seg controls) ----------
+  const pillGroups = [];
+  function syncPill(el){
+    if(!el) return;
+    let pill = el.querySelector(':scope > .pill');
+    if(!pill){ pill = document.createElement('span'); pill.className = 'pill'; el.insertBefore(pill, el.firstChild); }
+    const active = el.querySelector('button.active');
+    if(!active){ pill.style.opacity = '0'; return; }
+    pill.style.opacity = '1';
+    pill.style.left = active.offsetLeft + 'px';
+    pill.style.top = active.offsetTop + 'px';
+    pill.style.width = active.offsetWidth + 'px';
+    pill.style.height = active.offsetHeight + 'px';
+    if(pillGroups.indexOf(el) === -1) pillGroups.push(el);
+  }
+  let pillResizeTimer;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(pillResizeTimer);
+    pillResizeTimer = setTimeout(()=>pillGroups.forEach(syncPill), 80);
+  });
+
+  // ---------- Animated count-up for headline totals ----------
+  const countStore = {};
+  function animateCount(el){
+    if(!el) return;
+    const to = parseFloat(el.dataset.count);
+    if(isNaN(to)) return;
+    const key = el.id;
+    const from = countStore[key]!==undefined ? countStore[key] : 0;
+    countStore[key] = to;
+    if(from===to){ el.textContent = to; return; }
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced){ el.textContent = to; return; }
+    const dur = 550, t0 = performance.now();
+    function tick(now){
+      const p = Math.min(1, (now-t0)/dur);
+      const eased = 1 - Math.pow(1-p, 3);
+      el.textContent = Math.round(from + (to-from)*eased);
+      if(p<1) requestAnimationFrame(tick);
+      else el.textContent = to;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- Toolbar: week / day ----------
+  function buildSeg(containerId, items, key){
+    const el = document.getElementById(containerId);
+    el.querySelectorAll('button').forEach(b=>b.remove());
+    items.forEach(([val,label])=>{
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.className = state[key]===val ? 'active' : '';
+      b.onclick = () => { state[key]=val; renderAll(); };
+      el.appendChild(b);
+    });
+    syncPill(el);
+  }
+
+  function buildAccSeg(){
+    const el = document.getElementById('accSeg');
+    el.querySelectorAll('button,span.empty').forEach(n=>n.remove());
+    if(!accounts.length){
+      el.insertAdjacentHTML('beforeend', '<span class="empty" style="padding:7px 4px;">нет аккаунтов</span>');
+      syncPill(el);
+      return;
+    }
+    accounts.forEach(a=>{
+      const b = document.createElement('button');
+      b.className = state.acc===a.id ? 'active' : '';
+      b.innerHTML = `<span class="dot" style="background:${accColor(a)}"></span>${a.label}`;
+      b.onclick = () => { state.acc = a.id; renderAll(); };
+      el.appendChild(b);
+    });
+    syncPill(el);
+  }
+
+  // ---------- Account management panel ----------
+  document.getElementById('accEditBtn').addEventListener('click', ()=>{
+    const panel = document.getElementById('accPanel');
+    panel.style.display = panel.style.display==='none' ? 'block' : 'none';
+    renderAccPanel();
+  });
+
+  function renderAccPanel(){
+    const root = document.getElementById('accRows');
+    if(!accounts.length){
+      root.innerHTML = '<p class="empty">Пока нет ни одного аккаунта - добавьте первый ниже.</p>';
+    } else {
+      root.innerHTML = accounts.map(a=>{
+        const mine = canEdit(a.id);
+        const nameField = mine
+          ? `<input type="text" data-id="${a.id}" class="acc-name-input" value="${a.label.replace(/"/g,'&quot;')}">`
+          : `<span class="acc-name-readonly">${a.label}</span>`;
+        const actions = mine
+          ? `<button class="act-btn del" data-id="${a.id}" data-act="del-acc">Удалить</button>`
+          : `<span class="flag">только просмотр</span>`;
+        return `<div class="acc-row">
+          <span class="dot" style="background:${accColor(a)}"></span>
+          ${nameField}
+          ${actions}
+        </div>`;
+      }).join('');
+      root.querySelectorAll('.acc-name-input').forEach(inp=>{
+        inp.addEventListener('change', ()=>{
+          const a = accById(inp.dataset.id);
+          if(a && canEdit(a.id) && inp.value.trim()){ a.label = inp.value.trim(); saveJSON(ACC_KEY, accounts, a.id); renderAll(); }
+        });
+      });
+      root.querySelectorAll('[data-act="del-acc"]').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const a = accById(btn.dataset.id);
+          if(!a || !canEdit(a.id)) return;
+          if(!confirm(`Удалить аккаунт «${a.label}»? Его записи, добавленные вручную, будут удалены. Разобранные исторические данные останутся, но больше нигде не отобразятся.`)) return;
+          accounts = accounts.filter(x=>x.id!==a.id);
+          userRecords = userRecords.filter(r=>r.acc!==a.id);
+          saveJSON(ACC_KEY, accounts, a.id);
+          saveJSON(LS_KEY, userRecords, a.id);
+          if(state.acc===a.id) state.acc = accounts.length ? accounts[0].id : null;
+          renderAll();
+          renderAccPanel();
+        });
+      });
+    }
+
+    // "Войти" box: pick any account by name and prove its PIN to this browser
+    const sel = document.getElementById('loginAccSel');
+    const curSel = sel.value;
+    sel.innerHTML = accounts.map(a=>`<option value="${a.id}">${a.label}${canEdit(a.id)?' (уже ваш)':''}</option>`).join('');
+    if(accounts.some(a=>a.id===curSel)) sel.value = curSel;
+  }
+
+  function validPin(pin){ return /^\d{4,6}$/.test(pin); }
+
+  document.getElementById('loginAccBtn').addEventListener('click', async ()=>{
+    const accId = document.getElementById('loginAccSel').value;
+    const pinInp = document.getElementById('loginPin');
+    const pin = pinInp.value.trim();
+    if(!accId) return;
+    if(!validPin(pin)){ alert('PIN - это 4-6 цифр.'); return; }
+    const ok = await loginWithPin(accId, pin);
+    if(ok){
+      pinInp.value = '';
+      alert('Готово - теперь этот аккаунт можно редактировать с этого устройства.');
+      state.acc = accId;
+      renderAll();
+      renderAccPanel();
+    } else {
+      alert('Неверный PIN для этого аккаунта (или сервер недоступен). Если забыли код - спросите у организатора, он может его посмотреть.');
+    }
+  });
+
+  document.getElementById('addAccBtn').addEventListener('click', ()=>{
+    const input = document.getElementById('newAccName');
+    const label = input.value.trim();
+    if(!label) return;
+    let pin = '';
+    while(!validPin(pin)){
+      pin = prompt('Придумай PIN-код из 4-6 цифр для своего аккаунта - он понадобится, чтобы редактировать этот аккаунт на других устройствах/в других браузерах (его можно будет узнать у организатора, если забудешь):');
+      if(pin===null) return; // cancelled
+      pin = pin.trim();
+    }
+    const nextPal = accounts.length ? (Math.max(...accounts.map(a=>a.pal))+1) : 0;
+    let id = slugify(label) || ('acc'+Date.now());
+    if(accounts.some(a=>a.id===id)) id += '_' + Math.floor(Math.random()*10000);
+    const acc = {id, label, pal: nextPal};
+    accounts.push(acc);
+    // This browser becomes the account's owner: it gets the only edit key for
+    // it, right now, before the save is even sent to the server (the server
+    // registers the key against this account id the first time it sees it).
+    myKeys[id] = pin;
+    saveJSONLocalOnly(MY_KEY, myKeys);
+    saveJSON(ACC_KEY, accounts, id);
+    input.value = '';
+    state.acc = acc.id;
+    renderAll();
+    renderAccPanel();
+    alert('Аккаунт «'+label+'» создан - редактировать его можешь только ты. '+
+      'Чтобы редактировать его на другом устройстве/в другом браузере, открой ту же ссылку на дашборд, '+
+      'выбери «'+label+'» в поле «Войти» внизу списка аккаунтов и введи свой PIN - '+pin);
+  });
+
+  // ---------- Tabs ----------
+  const tabsEl = document.getElementById('tabs');
+  tabsEl.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    syncPill(tabsEl);
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+  });
+
+  // ---------- Today cards (single selected account) ----------
+  function cardHtml(acc, st){
+    const {best, alt} = bestAndAlt(acc, state.wk, st, state.day);
+    const n = st===7?3:5;
+    const id = 'card_'+st;
+    let bestHtml, altHtml;
+    if(best){
+      bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span></div>
+        <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>`;
+    } else {
+      bestHtml = `<p class="empty">Нет данных за ${dayFull(state.day)}, неделя ${wkFull(state.wk)}.</p>`;
+    }
+    if(alt && best && alt.combo!==best.combo){
+      altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк. <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span></div>`;
+    } else {
+      altHtml = '';
+    }
+    const defaultCombo = best ? best.combo : '';
+    const mine = canEdit(acc);
+    const dis = mine ? '' : 'disabled';
+    let numInputs = '';
+    for(let i=0;i<n;i++){
+      numInputs += `<input type="number" min="0" max="999" class="pt-input" id="${id}_n${i}" ${dis}>`;
+    }
+    const readonlyNote = mine ? '' : '<p class="empty" style="margin-top:6px;">👁 только просмотр - это не ваш аккаунт</p>';
+    return `
+      <div class="card">
+        <h3>Этап ${st}</h3>
+        ${bestHtml}
+        ${altHtml}
+        ${abilitiesSummaryHtml(st)}
+        <div class="input-block">
+          <label>Комбинация, которую вы поставили</label>
+          <input type="text" id="${id}_combo" value="${defaultCombo}" list="combos_${acc}_${st}" placeholder="Напр. Мол-Мор-Ара-Тен-Игн" ${dis}>
+          <datalist id="combos_${acc}_${st}">
+            ${Array.from(new Set(allRecords().filter(r=>r.acc===acc && r.st===st).map(r=>r.combo))).map(c=>`<option value="${c}">`).join('')}
+          </datalist>
+          <label>Очки по целям (в порядке как в бою)</label>
+          <div class="num-row">${numInputs}</div>
+          <div class="computed"><span>Итог</span><span class="val" id="${id}_sum">0</span></div>
+          <button class="save-btn" id="${id}_save" ${dis}>Сохранить результат боя</button>
+          ${readonlyNote}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCards(){
+    const root = document.getElementById('cardsRoot');
+    if(!state.acc){
+      root.innerHTML = '<p class="empty">Добавьте аккаунт (кнопка «⚙ Аккаунты» сверху), чтобы начать учёт.</p>';
+      return;
+    }
+    const a = accById(state.acc);
+    root.innerHTML = `
+      <div class="stage-wrap">
+        <div class="acc-head"><span class="dot" style="background:${accColor(a)}"></span>${a.label}</div>
+        <div class="cards">${STAGES.map(st=>cardHtml(a.id,st)).join('')}</div>
+      </div>
+    `;
+
+    STAGES.forEach(st=>{
+      const totalEl = document.getElementById('card_'+st+'_besttotal');
+      if(totalEl) animateCount(totalEl);
+    });
+
+    STAGES.forEach(st=>{
+      const n = st===7?3:5;
+      const id = 'card_'+st;
+      const sumEl = document.getElementById(id+'_sum');
+      const inputs = [];
+      for(let i=0;i<n;i++){ inputs.push(document.getElementById(id+'_n'+i)); }
+      function recompute(){
+        const vals = inputs.map(inp=>parseFloat(inp.value)||0);
+        sumEl.textContent = vals.reduce((a,b)=>a+b,0);
+      }
+      inputs.forEach(inp=>inp.addEventListener('input', recompute));
+      recompute();
+
+      // Arrow-key navigation between the score boxes of this stage, like OTP-style
+      // input groups: → moves to the next box, ← to the previous one. Only triggers
+      // at the edge of the text (so moving the cursor inside a multi-digit value
+      // still works normally), with a graceful fallback if selection APIs are
+      // unavailable for this input type in the current browser.
+      inputs.forEach((inp, idx)=>{
+        inp.addEventListener('keydown', (e)=>{
+          if(e.key!=='ArrowRight' && e.key!=='ArrowLeft') return;
+          let atEnd = true, atStart = true;
+          try{
+            const pos = inp.selectionStart, len = inp.value.length;
+            atEnd = (pos===null || pos===len);
+            atStart = (pos===null || pos===0);
+          }catch(_e){ /* some browsers don't expose selection on type=number; fall back to always-move */ }
+          if(e.key==='ArrowRight' && atEnd && idx<inputs.length-1){
+            e.preventDefault();
+            inputs[idx+1].focus();
+            inputs[idx+1].select();
+          } else if(e.key==='ArrowLeft' && atStart && idx>0){
+            e.preventDefault();
+            inputs[idx-1].focus();
+            inputs[idx-1].select();
+          }
+        });
+      });
+
+      document.getElementById(id+'_save').addEventListener('click', ()=>{
+        if(!canEdit(a.id)) return; // defence in depth: button is disabled for a foreign account anyway
+        const combo = document.getElementById(id+'_combo').value.trim();
+        const vals = inputs.map(inp=>parseFloat(inp.value)||0);
+        if(!combo){ alert('Укажите комбинацию титанов.'); return; }
+        if(vals.every(v=>v===0)){ if(!confirm('Все очки = 0. Сохранить всё равно?')) return; }
+        const total = vals.reduce((a,b)=>a+b,0);
+        const ts = Date.now();
+        const rec = {
+          id:'user_'+ts, acc: a.id, wk: state.wk, st, day: state.day, combo,
+          nums: vals, total, sumOk:true, valid:true, road:null, sugg:false,
+          raw:'Добавлено вручную', isUser:true, ts
+        };
+        userRecords.push(rec);
+        saveJSON(LS_KEY, userRecords, a.id);
+        inputs.forEach(inp=>inp.value='');
+
+        // renderAll() rebuilds every stage card from scratch, which would also wipe
+        // out any not-yet-saved input the user typed into the OTHER stage's card.
+        // Snapshot those values here and restore them after the re-render so saving
+        // stage 7 doesn't silently erase unsaved stage 8 (or vice versa).
+        const pending = {};
+        STAGES.forEach(otherSt=>{
+          if(otherSt===st) return;
+          const oId = 'card_'+otherSt;
+          const comboEl = document.getElementById(oId+'_combo');
+          if(comboEl && comboEl.value) pending[oId+'_combo'] = comboEl.value;
+          const cnt = otherSt===7?3:5;
+          for(let i=0;i<cnt;i++){
+            const inp = document.getElementById(oId+'_n'+i);
+            if(inp && inp.value!=='') pending[oId+'_n'+i] = inp.value;
+          }
+        });
+
+        renderAll();
+
+        Object.keys(pending).forEach(elId=>{
+          const el = document.getElementById(elId);
+          if(el) el.value = pending[elId];
+        });
+        STAGES.forEach(otherSt=>{
+          if(otherSt===st) return;
+          const oId = 'card_'+otherSt;
+          const sumEl = document.getElementById(oId+'_sum');
+          if(!sumEl) return;
+          const cnt = otherSt===7?3:5;
+          let total2 = 0;
+          for(let i=0;i<cnt;i++){
+            const inp = document.getElementById(oId+'_n'+i);
+            if(inp) total2 += parseFloat(inp.value)||0;
+          }
+          sumEl.textContent = total2;
+        });
+      });
+    });
+  }
+
+  // ---------- Matrix (single selected account) ----------
+  function renderMatrix(){
+    const root = document.getElementById('matrixRoot');
+    if(!state.acc){
+      root.innerHTML = '<p class="empty">Добавьте аккаунт, чтобы увидеть матрицу.</p>';
+      return;
+    }
+    const a = accById(state.acc);
+    let html = `<div class="matrix-wrap"><h3><span class="dot" style="background:${accColor(a)}"></span> ${a.label} - лучшая известная защита по дням и неделям</h3>`;
+    html += '<table class="matrix"><thead><tr><th>День</th>';
+    WEEKS.forEach(([w,wl])=>{ html += `<th colspan="2">Неделя ${wl}</th>`; });
+    html += '</tr><tr><th></th>';
+    WEEKS.forEach(()=>{ html += '<th>Этап 7</th><th>Этап 8</th>'; });
+    html += '</tr></thead><tbody>';
+    DAYS.forEach(([d,dl])=>{
+      html += `<tr><td><b>${dl}</b></td>`;
+      WEEKS.forEach(([w])=>{
+        STAGES.forEach(st=>{
+          const {best} = bestAndAlt(a.id, w, st, d);
+          if(best){
+            html += `<td class="cell"><b>${best.total}</b><span>${best.combo}</span></td>`;
+          } else {
+            html += `<td class="cell"><span class="empty">-</span></td>`;
+          }
+        });
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    root.innerHTML = html;
+  }
+
+  // ---------- Shared: render an editable combo+nums row ----------
+  function editFormHtml(r){
+    return `
+      <td colspan="99">
+        <div class="edit-row" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:4px 0;">
+          <input type="text" class="edit-combo" value="${r.combo.replace(/"/g,'&quot;')}" placeholder="Комбинация">
+          <input type="text" class="edit-nums" value="${r.nums.join('-')}" placeholder="очки через дефис, напр. 50-50-50">
+          <span class="note">итог: <b class="edit-total-preview">${r.total}</b></span>
+          <button class="act-btn edit" data-act="save-edit">💾 сохранить</button>
+          <button class="act-btn revert" data-act="cancel-edit">отмена</button>
+        </div>
+      </td>`;
+  }
+
+  function wireEditForm(trEl, r, onSave){
+    const comboInp = trEl.querySelector('.edit-combo');
+    const numsInp = trEl.querySelector('.edit-nums');
+    const preview = trEl.querySelector('.edit-total-preview');
+    function recompute(){
+      const nums = numsInp.value.split(/[^\d]+/).filter(Boolean).map(Number);
+      preview.textContent = nums.reduce((a,b)=>a+b,0);
+    }
+    numsInp.addEventListener('input', recompute);
+    numsInp.addEventListener('change', recompute);
+    recompute(); // показать правильную сумму сразу, а не исходный (устаревший) итог записи
+    trEl.querySelector('[data-act="save-edit"]').addEventListener('click', ()=>{
+      const combo = comboInp.value.trim();
+      const nums = numsInp.value.split(/[^\d]+/).filter(Boolean).map(Number);
+      if(!combo || !nums.length){ alert('Заполните комбинацию и очки.'); return; }
+      onSave(combo, nums);
+    });
+    trEl.querySelector('[data-act="cancel-edit"]').addEventListener('click', ()=>{
+      editingId = null; renderHistory(); renderQuality();
+    });
+  }
+
+  function saveRecordEdit(r, combo, nums){
+    if(!canEdit(r.acc)) return; // no edit key for this account in this browser
+    const total = nums.reduce((a,b)=>a+b,0);
+    if(r.isUser){
+      const idx = userRecords.findIndex(x=>x.id===r.id);
+      if(idx>-1){
+        userRecords[idx] = Object.assign({}, userRecords[idx], {combo, nums, total, sumOk:true, valid:true});
+        saveJSON(LS_KEY, userRecords, r.acc);
+      }
+    } else {
+      // acc is stamped onto every override so the server can tell whose data
+      // this is without needing to cross-reference the (unsynced) seed log
+      overrides[r.id] = Object.assign({}, overrides[r.id], {combo, nums, excluded:false, acc:r.acc});
+      saveJSON(OV_KEY, overrides, r.acc);
+    }
+    editingId = null;
+    renderAll();
+  }
+
+  function toggleExclude(r){
+    if(!canEdit(r.acc)) return;
+    if(r.isUser) return; // user records: just delete instead
+    const cur = overrides[r.id] || {};
+    overrides[r.id] = Object.assign({}, cur, {excluded: !cur.excluded, acc:r.acc});
+    saveJSON(OV_KEY, overrides, r.acc);
+    renderAll();
+  }
+
+  function revertOverride(r){
+    if(!canEdit(r.acc)) return;
+    delete overrides[r.id];
+    saveJSON(OV_KEY, overrides, r.acc);
+    renderAll();
+  }
+
+  // ---------- History ----------
+  function populateAccFilter(){
+    const sel = document.getElementById('fAcc');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Все аккаунты</option>' + accounts.map(a=>`<option value="${a.id}">${a.label}</option>`).join('');
+    sel.value = accounts.some(a=>a.id===cur) ? cur : '';
+  }
+
+  function renderHistory(){
+    populateAccFilter();
+    const fAcc = document.getElementById('fAcc').value;
+    const fWk = document.getElementById('fWk').value;
+    const fSt = document.getElementById('fSt').value;
+    const fDay = document.getElementById('fDay').value;
+    const fMismatch = document.getElementById('fMismatch').checked;
+    const fMine = document.getElementById('fMine').checked;
+
+    let recs = allRecords().slice();
+    if(fAcc) recs = recs.filter(r=>r.acc===fAcc);
+    if(fWk) recs = recs.filter(r=>r.wk===fWk);
+    if(fSt) recs = recs.filter(r=>String(r.st)===fSt);
+    if(fDay) recs = recs.filter(r=>r.day===fDay);
+    if(fMismatch) recs = recs.filter(r=>!r.sumOk || r.overridden);
+    if(fMine) recs = recs.filter(r=>r.isUser);
+
+    recs.sort((a,b)=> (a.wk+a.acc+a.st+a.day).localeCompare(b.wk+b.acc+b.st+b.day) || b.total-a.total);
+
+    const thead = document.querySelector('#histTable thead');
+    const tbody = document.querySelector('#histTable tbody');
+    thead.innerHTML = '<tr><th>Нед.</th><th>Аккаунт</th><th>Этап</th><th>День</th><th>Комбинация</th><th>Очки</th><th>Итог</th><th>По дороге</th><th>Статус</th><th>Действия</th></tr>';
+
+    if(!recs.length){
+      tbody.innerHTML = '<tr><td colspan="10" class="empty">Нет записей по заданным фильтрам.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = recs.map(r=>{
+      if(editingId === r.id){
+        return `<tr data-id="${r.id}" class="edit-active">${editFormHtml(r)}</tr>`;
+      }
+      const flags = [];
+      if(!r.sumOk) flags.push('<span class="flag warn">сумма не сходится</span>');
+      if(r.overridden) flags.push(r.excluded ? '<span class="flag warn">исключено</span>' : '<span class="flag good">исправлено</span>');
+      if(r.isUser) flags.push('<span class="flag source">вы</span>');
+      const actions = [];
+      if(canEdit(r.acc)){
+        actions.push(`<button class="act-btn edit" data-act="edit" data-id="${r.id}">✎ исправить</button>`);
+        if(!r.isUser) actions.push(`<button class="act-btn del" data-act="exclude" data-id="${r.id}">${r.excluded?'вернуть':'исключить'}</button>`);
+        if(r.overridden) actions.push(`<button class="act-btn revert" data-act="revert" data-id="${r.id}">сброс</button>`);
+        if(r.isUser) actions.push(`<button class="act-btn del" data-act="delete" data-id="${r.id}">удалить</button>`);
+      } else {
+        actions.push('<span class="flag">только просмотр</span>');
+      }
+      return `<tr class="${!r.sumOk?'mismatch-row':''} ${r.excluded?'excluded-row':''}">
+        <td>${wkFull(r.wk)}</td><td>${accLabel(r.acc)}</td><td>${r.st}</td><td>${r.day}</td>
+        <td>${r.combo}</td><td>${r.nums.join('-')}</td><td><b>${r.total}</b></td>
+        <td>${r.road!==null && r.road!==undefined ? r.road : ''}</td>
+        <td>${flags.join(' ')}</td><td>${actions.join(' ')}</td>
+      </tr>`;
+    }).join('');
+
+    wireRowActions(tbody, recs, renderHistory);
+  }
+
+  function wireRowActions(tbody, recs, rerenderFn){
+    const byId = {}; recs.forEach(r=>byId[r.id]=r);
+    tbody.querySelectorAll('[data-act="edit"]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ editingId = btn.dataset.id; rerenderFn(); });
+    });
+    tbody.querySelectorAll('[data-act="exclude"]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ toggleExclude(byId[btn.dataset.id]); });
+    });
+    tbody.querySelectorAll('[data-act="revert"]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{ revertOverride(byId[btn.dataset.id]); });
+    });
+    tbody.querySelectorAll('[data-act="delete"]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const r = byId[btn.dataset.id];
+        if(!r || !canEdit(r.acc)) return;
+        userRecords = userRecords.filter(x=>x.id!==btn.dataset.id);
+        saveJSON(LS_KEY, userRecords, r.acc);
+        renderAll();
+      });
+    });
+    const editRow = tbody.querySelector('tr.edit-active') || tbody.querySelector('tr[data-id].edit-active');
+    const editRows = tbody.querySelectorAll('tr[data-id]');
+    editRows.forEach(tr=>{
+      const r = byId[tr.dataset.id];
+      if(r && editingId === r.id){
+        wireEditForm(tr, r, (combo, nums)=>saveRecordEdit(r, combo, nums));
+      }
+    });
+  }
+
+  // ---------- Data quality ----------
+  function renderQuality(){
+    const effSeed = effectiveSeed();
+    const seedById = {}; SEED.forEach(s=>seedById[s.id]=s);
+    const mism = effSeed.filter(r=>{
+      const rawSeed = seedById[r.id];
+      return !rawSeed.sumOk || r.overridden;
+    });
+    const stillBroken = effSeed.filter(r=>!r.sumOk && !r.overridden).length;
+    document.getElementById('qualitySummary').textContent =
+      `В исходном логе найдено ${SEED.filter(r=>!r.sumOk).length} записей из ${SEED.length}, где сумма очков по целям не совпадала с указанным итогом (похоже на опечатки при наборе в телеграм - лишняя/пропущенная цифра). `+
+      `Их можно поправить прямо здесь («✎ исправить») или исключить из подбора лучшей защиты, не трогая цифры. Сейчас неисправленных: ${stillBroken}. `+
+      `Колонку «Указано в логе» менять не нужно - это то, что было написано в исходном сообщении, она остаётся для сравнения «было / стало». Важна колонка «Сумма»: когда вы исправляете очки по целям, именно она пересчитывается и используется везде в дашборде - как только она верна, запись получает статус «исправлено», и больше ничего трогать не надо.`;
+
+    const tbody = document.querySelector('#qualityTable tbody');
+    if(!mism.length){
+      tbody.innerHTML = '<tr><td colspan="10" class="empty">Расхождений не найдено.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = mism.map(r=>{
+      if(editingId === r.id){
+        return `<tr data-id="${r.id}" class="edit-active">${editFormHtml(r)}</tr>`;
+      }
+      const raw = seedById[r.id];
+      const status = r.overridden ? (r.excluded ? '<span class="flag warn">исключено</span>' : '<span class="flag good">исправлено</span>') : '<span class="flag warn">не исправлено</span>';
+      const actions = canEdit(r.acc) ? [
+        `<button class="act-btn edit" data-act="edit" data-id="${r.id}">✎ исправить</button>`,
+        `<button class="act-btn del" data-act="exclude" data-id="${r.id}">${r.excluded?'вернуть':'исключить'}</button>`
+      ] : ['<span class="flag">только просмотр</span>'];
+      if(canEdit(r.acc) && r.overridden) actions.push(`<button class="act-btn revert" data-act="revert" data-id="${r.id}">сброс</button>`);
+      return `<tr data-id="${r.id}" class="mismatch-row ${r.excluded?'excluded-row':''}">
+        <td>${wkFull(r.wk)}</td><td>${accLabel(r.acc)}</td><td>${r.st}</td><td>${r.day}</td>
+        <td>${r.combo}</td><td>${r.nums.join('-')}</td><td>${r.nums.reduce((a,b)=>a+b,0)}</td>
+        <td>${raw.total}</td><td>${status}</td><td>${actions.join(' ')}</td>
+      </tr>`;
+    }).join('');
+
+    wireRowActions(tbody, mism, renderQuality);
+  }
+
+  // ---------- Legend ----------
+  function renderLegend(){
+    document.getElementById('legendGrid').innerHTML = LEGEND.map(([a,f])=>`<div><b>${a}</b> - <span>${f}</span></div>`).join('');
+  }
+
+  function renderAll(){
+    buildAccSeg();
+    buildSeg('wkSeg', WEEKS, 'wk');
+    buildSeg('daySeg', DAYS, 'day');
+    renderCards();
+    renderMatrix();
+    renderHistory();
+    renderQuality();
+    renderLegend();
+  }
+
+  ['fAcc','fWk','fSt','fDay','fMismatch','fMine'].forEach(id=>{
+    document.getElementById(id).addEventListener('change', renderHistory);
+    document.getElementById(id).addEventListener('input', renderHistory);
+  });
+
+  renderAll();
+  renderAccPanel();
+
+  // "today" tab shows the actual current date rather than the word "Сегодня"
+  (function setTodayTabDate(){
+    const el = document.getElementById('todayTab');
+    if(!el) return;
+    const d = new Date();
+    const text = d.toLocaleDateString('ru-RU', {day:'numeric', month:'long'});
+    el.textContent = text.charAt(0).toUpperCase() + text.slice(1);
+  })();
+  syncPill(tabsEl);
+
+  // First paint is instant from whatever was in localStorage (works offline,
+  // no flicker on a slow connection). As soon as that's on screen, pull the
+  // authoritative copy from the server in the background and re-render if it
+  // differs - this is what makes "entered on phone, see it on the computer"
+  // work after a refresh.
+  pullStateFromServer();
+})();
+</script>
+</body>
+</html>
