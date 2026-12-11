@@ -148,7 +148,8 @@
   .nums-chip{display:inline-flex; gap:5px; margin-top:4px; flex-wrap:wrap;}
   .chip{background:var(--chip); border:1px solid var(--border); border-radius:6px; padding:2px 7px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--text-secondary);}
   .alt-line{margin-top:10px; padding-top:10px; border-top:1px dashed var(--grid); font-size:13px; color:var(--text-secondary);}
-  .worst-note{font-size:11.5px; color:var(--text-secondary); opacity:.75; margin-top:3px;}
+  .total-wrap{display:flex; align-items:baseline; gap:5px;}
+  .worst-inline{font-size:11px; color:var(--text-secondary); opacity:.7; white-space:nowrap;}
   .alt-line b{color:var(--text-primary);}
   .input-block{margin-top:14px; padding-top:14px; border-top:1px solid var(--grid);}
   .input-block label{display:block; font-size:12px; color:var(--text-secondary); margin-bottom:3px;}
@@ -1000,20 +1001,19 @@
     const id = 'card_'+st;
     let bestHtml, altHtml;
     if(best){
-      // If this combo has ever scored lower than its best, say so - RNG, titan
-      // upgrades etc. mean the best-known number isn't a guarantee every time.
+      // If this combo has ever scored lower than its best, say so, compactly -
+      // RNG, titan upgrades etc. mean the best-known number isn't a guarantee.
       const bestWorstNote = (best.worstTotal!=null && best.worstTotal < best.total)
-        ? `<div class="worst-note">по записям может дать и ${best.worstTotal} очк.</div>` : '';
-      bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span></div>
-        <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>
-        ${bestWorstNote}`;
+        ? `<span class="worst-inline">(мин. ${best.worstTotal})</span>` : '';
+      bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total-wrap"><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span>${bestWorstNote}</span></div>
+        <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>`;
     } else {
       bestHtml = `<p class="empty">Нет данных за ${dayFull(state.day)}, неделя ${wkFull(state.wk)}.</p>`;
     }
     if(alt && best && alt.combo!==best.combo){
       const altWorstNote = (alt.worstTotal!=null && alt.worstTotal < alt.total)
-        ? `<div class="worst-note">по записям может дать и ${alt.worstTotal} очк.</div>` : '';
-      altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк. <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span>${altWorstNote}</div>`;
+        ? ` <span class="worst-inline">(мин. ${alt.worstTotal})</span>` : '';
+      altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк.${altWorstNote} <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span></div>`;
     } else {
       altHtml = '';
     }
