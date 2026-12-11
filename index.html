@@ -150,6 +150,7 @@
   .alt-line{margin-top:10px; padding-top:10px; border-top:1px dashed var(--grid); font-size:13px; color:var(--text-secondary);}
   .total-wrap{display:flex; align-items:baseline; gap:5px;}
   .worst-inline{font-size:11px; color:var(--text-secondary); opacity:.7; white-space:nowrap;}
+  .reliable-badge{font-size:10.5px; font-weight:700; color:var(--accent); background:color-mix(in srgb, var(--accent) 18%, transparent); border-radius:5px; padding:1px 5px; white-space:nowrap;}
   .alt-line b{color:var(--text-primary);}
   .input-block{margin-top:14px; padding-top:14px; border-top:1px solid var(--grid);}
   .input-block label{display:block; font-size:12px; color:var(--text-secondary); margin-bottom:3px;}
@@ -756,6 +757,10 @@
     return allRecords().filter(r => r.acc===acc && r.wk===wk && r.st===st && r.day===day);
   }
 
+  // A combo that has actually hit the per-stage max this many times or more is
+  // treated as a "reliable maxer" - see bestAndAlt() below.
+  const RELIABLE_MAX_HITS = 3;
+
   function bestAndAlt(acc, wk, st, day){
     const recs = slotRecords(acc, wk, st, day);
     if(!recs.length) return {best:null, alt:null, all:[]};
@@ -765,20 +770,36 @@
     // excluded record should never be recommended either.
     let pool = recs.filter(r => r.valid !== false);
     if(!pool.length) pool = recs; // fall back rather than show nothing
-    // For each combo, keep its best-ever (max) total - that's what gets
-    // recommended, full stop, no recency weighting or tolerance: the best
-    // recorded result is the best recorded result. We also keep that combo's
-    // worst-ever (min) total alongside it, purely so the UI can show it as a
-    // caveat - the same defense can swing a lot run to run because of in-game
-    // RNG, upgrades, etc., so "best known" isn't a guarantee.
+    const n = st===7 ? 3 : 5;
+    const maxPossible = MAX_PER_TARGET * n; // the theoretical ceiling for this stage (150 for Stage 7)
+    // For each combo, keep its best-ever (max) total - that's the number that
+    // gets recommended - plus its worst-ever (min) total, and how many times it
+    // has actually landed on the stage's exact max. `recs` is in roughly
+    // chronological order (older log entries first, newer ones last), so array
+    // position doubles as a recency rank even though no real dates are stored.
     const byCombo = {};
-    for(const r of pool){
-      const e = byCombo[r.combo] || (byCombo[r.combo] = {combo:r.combo, best:r, worst:r});
+    pool.forEach((r, idx)=>{
+      const e = byCombo[r.combo] || (byCombo[r.combo] = {combo:r.combo, best:r, worst:r, maxHits:0, lastSeenIdx:idx});
       if(r.total > e.best.total) e.best = r;
       if(r.total < e.worst.total) e.worst = r;
-    }
-    const sorted = Object.values(byCombo).sort((a,b)=>b.best.total-a.best.total);
-    const pick = e => e ? Object.assign({}, e.best, {worstTotal: e.worst.total}) : null;
+      if(r.total === maxPossible) e.maxHits++;
+      e.lastSeenIdx = idx;
+    });
+    // Normally the highest-ever total wins, full stop - no recency, no
+    // tolerance. The one exception: a combo that has reliably maxed the stage
+    // RELIABLE_MAX_HITS+ times is trusted over a combo that only hit that same
+    // top total once (possibly a lucky one-off with a much weaker floor) - a
+    // repeat ceiling is stronger evidence than a single record. Among several
+    // reliable maxers, the one you've played most recently wins, since skill/
+    // titan/artifact upgrades keep changing how a defense performs over time.
+    const reliable = e => e.maxHits >= RELIABLE_MAX_HITS && e.best.total === maxPossible;
+    const sorted = Object.values(byCombo).sort((a,b)=>{
+      const ra = reliable(a), rb = reliable(b);
+      if(ra !== rb) return ra ? -1 : 1;
+      if(ra && rb) return b.lastSeenIdx - a.lastSeenIdx;
+      return b.best.total - a.best.total;
+    });
+    const pick = e => e ? Object.assign({}, e.best, {worstTotal: e.worst.total, maxHits: e.maxHits, isReliableMaxer: reliable(e)}) : null;
     return {best: pick(sorted[0]), alt: pick(sorted[1]), all: recs.slice().sort((a,b)=>b.total-a.total)};
   }
 
@@ -1005,7 +1026,11 @@
       // RNG, titan upgrades etc. mean the best-known number isn't a guarantee.
       const bestWorstNote = (best.worstTotal!=null && best.worstTotal < best.total)
         ? `<span class="worst-inline">(min ${best.worstTotal})</span>` : '';
-      bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total-wrap"><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span>${bestWorstNote}</span></div>
+      // A combo that has hit the stage's max 3+ times gets a short "x3" badge -
+      // that's repeat proof it can max the stage, not just a one-off record.
+      const bestReliableBadge = best.isReliableMaxer
+        ? `<span class="reliable-badge" title="Набирала максимум ${best.maxHits} раз(а)">×${best.maxHits}</span>` : '';
+      bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total-wrap"><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span>${bestReliableBadge}${bestWorstNote}</span></div>
         <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>`;
     } else {
       bestHtml = `<p class="empty">Нет данных за ${dayFull(state.day)}, неделя ${wkFull(state.wk)}.</p>`;
@@ -1013,7 +1038,9 @@
     if(alt && best && alt.combo!==best.combo){
       const altWorstNote = (alt.worstTotal!=null && alt.worstTotal < alt.total)
         ? ` <span class="worst-inline">(min ${alt.worstTotal})</span>` : '';
-      altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк.${altWorstNote} <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span></div>`;
+      const altReliableBadge = alt.isReliableMaxer
+        ? ` <span class="reliable-badge" title="Набирала максимум ${alt.maxHits} раз(а)">×${alt.maxHits}</span>` : '';
+      altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк.${altReliableBadge}${altWorstNote} <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span></div>`;
     } else {
       altHtml = '';
     }
