@@ -148,6 +148,7 @@
   .nums-chip{display:inline-flex; gap:5px; margin-top:4px; flex-wrap:wrap;}
   .chip{background:var(--chip); border:1px solid var(--border); border-radius:6px; padding:2px 7px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--text-secondary);}
   .alt-line{margin-top:10px; padding-top:10px; border-top:1px dashed var(--grid); font-size:13px; color:var(--text-secondary);}
+  .worst-note{font-size:11.5px; color:var(--text-secondary); opacity:.75; margin-top:3px;}
   .alt-line b{color:var(--text-primary);}
   .input-block{margin-top:14px; padding-top:14px; border-top:1px solid var(--grid);}
   .input-block label{display:block; font-size:12px; color:var(--text-secondary); margin-bottom:3px;}
@@ -754,10 +755,6 @@
     return allRecords().filter(r => r.acc===acc && r.wk===wk && r.st===st && r.day===day);
   }
 
-  // Within this many points, two combos count as "basically tied" on score, and
-  // the tie is broken by recency instead - see bestAndAlt() below.
-  const RECOMMENDATION_TIE_TOLERANCE = 5;
-
   function bestAndAlt(acc, wk, st, day){
     const recs = slotRecords(acc, wk, st, day);
     if(!recs.length) return {best:null, alt:null, all:[]};
@@ -767,27 +764,21 @@
     // excluded record should never be recommended either.
     let pool = recs.filter(r => r.valid !== false);
     if(!pool.length) pool = recs; // fall back rather than show nothing
-    // For each combo, remember its best-ever total AND how recently it was
-    // actually used. `recs` is in roughly chronological order (older seed-log
-    // entries first, newer manually-added records last), so the position in
-    // that list doubles as a recency rank - no real dates are stored, but order
-    // is. A combo you haven't touched in a long time can still be sitting on an
-    // old personal-best total from a meta that's since moved on, so points alone
-    // shouldn't always win: when two combos are within RECOMMENDATION_TIE_TOLERANCE
-    // points of each other, whichever you've actually played more recently wins
-    // the tie, rather than whichever happens to appear earlier in the log.
+    // For each combo, keep its best-ever (max) total - that's what gets
+    // recommended, full stop, no recency weighting or tolerance: the best
+    // recorded result is the best recorded result. We also keep that combo's
+    // worst-ever (min) total alongside it, purely so the UI can show it as a
+    // caveat - the same defense can swing a lot run to run because of in-game
+    // RNG, upgrades, etc., so "best known" isn't a guarantee.
     const byCombo = {};
-    pool.forEach((r, idx)=>{
-      const entry = byCombo[r.combo] || (byCombo[r.combo] = {combo:r.combo, best:r, lastSeenIdx:idx});
-      if(r.total > entry.best.total) entry.best = r;
-      entry.lastSeenIdx = idx;
-    });
-    const sorted = Object.values(byCombo).sort((a,b)=>{
-      const diff = b.best.total - a.best.total;
-      if(Math.abs(diff) > RECOMMENDATION_TIE_TOLERANCE) return diff;
-      return b.lastSeenIdx - a.lastSeenIdx;
-    }).map(entry=>entry.best);
-    return {best: sorted[0]||null, alt: sorted[1]||null, all: recs.slice().sort((a,b)=>b.total-a.total)};
+    for(const r of pool){
+      const e = byCombo[r.combo] || (byCombo[r.combo] = {combo:r.combo, best:r, worst:r});
+      if(r.total > e.best.total) e.best = r;
+      if(r.total < e.worst.total) e.worst = r;
+    }
+    const sorted = Object.values(byCombo).sort((a,b)=>b.best.total-a.best.total);
+    const pick = e => e ? Object.assign({}, e.best, {worstTotal: e.worst.total}) : null;
+    return {best: pick(sorted[0]), alt: pick(sorted[1]), all: recs.slice().sort((a,b)=>b.total-a.total)};
   }
 
   function dayFull(d){ return {ПН:'Понедельник',ВТ:'Вторник',СР:'Среда',ЧТ:'Четверг',ПТ:'Пятница'}[d]||d; }
@@ -1009,13 +1000,20 @@
     const id = 'card_'+st;
     let bestHtml, altHtml;
     if(best){
+      // If this combo has ever scored lower than its best, say so - RNG, titan
+      // upgrades etc. mean the best-known number isn't a guarantee every time.
+      const bestWorstNote = (best.worstTotal!=null && best.worstTotal < best.total)
+        ? `<div class="worst-note">по записям может дать и ${best.worstTotal} очк.</div>` : '';
       bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span></div>
-        <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>`;
+        <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>
+        ${bestWorstNote}`;
     } else {
       bestHtml = `<p class="empty">Нет данных за ${dayFull(state.day)}, неделя ${wkFull(state.wk)}.</p>`;
     }
     if(alt && best && alt.combo!==best.combo){
-      altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк. <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span></div>`;
+      const altWorstNote = (alt.worstTotal!=null && alt.worstTotal < alt.total)
+        ? `<div class="worst-note">по записям может дать и ${alt.worstTotal} очк.</div>` : '';
+      altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк. <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span>${altWorstNote}</div>`;
     } else {
       altHtml = '';
     }
