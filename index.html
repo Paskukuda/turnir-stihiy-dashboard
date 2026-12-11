@@ -754,6 +754,10 @@
     return allRecords().filter(r => r.acc===acc && r.wk===wk && r.st===st && r.day===day);
   }
 
+  // Within this many points, two combos count as "basically tied" on score, and
+  // the tie is broken by recency instead - see bestAndAlt() below.
+  const RECOMMENDATION_TIE_TOLERANCE = 5;
+
   function bestAndAlt(acc, wk, st, day){
     const recs = slotRecords(acc, wk, st, day);
     if(!recs.length) return {best:null, alt:null, all:[]};
@@ -763,11 +767,26 @@
     // excluded record should never be recommended either.
     let pool = recs.filter(r => r.valid !== false);
     if(!pool.length) pool = recs; // fall back rather than show nothing
+    // For each combo, remember its best-ever total AND how recently it was
+    // actually used. `recs` is in roughly chronological order (older seed-log
+    // entries first, newer manually-added records last), so the position in
+    // that list doubles as a recency rank - no real dates are stored, but order
+    // is. A combo you haven't touched in a long time can still be sitting on an
+    // old personal-best total from a meta that's since moved on, so points alone
+    // shouldn't always win: when two combos are within RECOMMENDATION_TIE_TOLERANCE
+    // points of each other, whichever you've actually played more recently wins
+    // the tie, rather than whichever happens to appear earlier in the log.
     const byCombo = {};
-    for(const r of pool){
-      if(!byCombo[r.combo] || r.total > byCombo[r.combo].total) byCombo[r.combo] = r;
-    }
-    const sorted = Object.values(byCombo).sort((a,b)=>b.total-a.total);
+    pool.forEach((r, idx)=>{
+      const entry = byCombo[r.combo] || (byCombo[r.combo] = {combo:r.combo, best:r, lastSeenIdx:idx});
+      if(r.total > entry.best.total) entry.best = r;
+      entry.lastSeenIdx = idx;
+    });
+    const sorted = Object.values(byCombo).sort((a,b)=>{
+      const diff = b.best.total - a.best.total;
+      if(Math.abs(diff) > RECOMMENDATION_TIE_TOLERANCE) return diff;
+      return b.lastSeenIdx - a.lastSeenIdx;
+    }).map(entry=>entry.best);
     return {best: sorted[0]||null, alt: sorted[1]||null, all: recs.slice().sort((a,b)=>b.total-a.total)};
   }
 
