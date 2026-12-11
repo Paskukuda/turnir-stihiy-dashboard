@@ -757,9 +757,15 @@
     return allRecords().filter(r => r.acc===acc && r.wk===wk && r.st===st && r.day===day);
   }
 
-  // A combo that has actually hit the per-stage max this many times or more is
-  // treated as a "reliable maxer" - see bestAndAlt() below.
+  // A combo counts as a "trusted maxer" - see bestAndAlt() below - if either:
+  //   - it has hit the per-stage max at least this many times, ever; or
+  //   - its last this-many appearances (in a row, most recent first) all hit it.
+  // The all-time count ignores when those hits happened (testing other combos
+  // in between never erases it), while the recent-streak rule lets a combo
+  // that's only just started maxing consistently compete on equal footing with
+  // an old reliable combo nobody's actually used in a long while.
   const RELIABLE_MAX_HITS = 3;
+  const RECENT_MAX_STREAK = 2;
 
   function bestAndAlt(acc, wk, st, day){
     const recs = slotRecords(acc, wk, st, day);
@@ -773,33 +779,51 @@
     const n = st===7 ? 3 : 5;
     const maxPossible = MAX_PER_TARGET * n; // the theoretical ceiling for this stage (150 for Stage 7)
     // For each combo, keep its best-ever (max) total - that's the number that
-    // gets recommended - plus its worst-ever (min) total, and how many times it
-    // has actually landed on the stage's exact max. `recs` is in roughly
-    // chronological order (older log entries first, newer ones last), so array
-    // position doubles as a recency rank even though no real dates are stored.
+    // gets recommended - plus its worst-ever (min) total, its all-time max-hit
+    // count, and its own sequence of hit/miss (chronological, this combo's
+    // appearances only - unaffected by whatever else got tested in between).
+    // `recs` is in roughly chronological order (older log entries first, newer
+    // ones last), so array position doubles as a recency rank even though no
+    // real dates are stored.
     const byCombo = {};
     pool.forEach((r, idx)=>{
-      const e = byCombo[r.combo] || (byCombo[r.combo] = {combo:r.combo, best:r, worst:r, maxHits:0, lastSeenIdx:idx});
+      const e = byCombo[r.combo] || (byCombo[r.combo] = {combo:r.combo, best:r, worst:r, maxHits:0, lastSeenIdx:idx, hits:[]});
       if(r.total > e.best.total) e.best = r;
       if(r.total < e.worst.total) e.worst = r;
-      if(r.total === maxPossible) e.maxHits++;
+      const isMax = r.total === maxPossible;
+      if(isMax) e.maxHits++;
+      e.hits.push(isMax);
       e.lastSeenIdx = idx;
     });
+    Object.values(byCombo).forEach(e=>{
+      let streak = 0;
+      for(let i=e.hits.length-1; i>=0 && e.hits[i]; i--) streak++;
+      e.recentStreak = streak;
+    });
     // Normally the highest-ever total wins, full stop - no recency, no
-    // tolerance. The one exception: a combo that has reliably maxed the stage
-    // RELIABLE_MAX_HITS+ times is trusted over a combo that only hit that same
-    // top total once (possibly a lucky one-off with a much weaker floor) - a
-    // repeat ceiling is stronger evidence than a single record. Among several
-    // reliable maxers, the one you've played most recently wins, since skill/
-    // titan/artifact upgrades keep changing how a defense performs over time.
-    const reliable = e => e.maxHits >= RELIABLE_MAX_HITS && e.best.total === maxPossible;
+    // tolerance. The one exception: a "trusted maxer" (RELIABLE_MAX_HITS+
+    // all-time, or RECENT_MAX_STREAK+ in a row most recently) is trusted over
+    // a combo that only hit that same top total once (possibly a lucky one-off
+    // with a much weaker floor) - repeat evidence beats a single record. Among
+    // several trusted maxers, the one you've played most recently wins, since
+    // skill/titan/artifact upgrades keep changing how a defense performs.
+    const trusted = e => e.best.total === maxPossible && (e.maxHits >= RELIABLE_MAX_HITS || e.recentStreak >= RECENT_MAX_STREAK);
     const sorted = Object.values(byCombo).sort((a,b)=>{
-      const ra = reliable(a), rb = reliable(b);
-      if(ra !== rb) return ra ? -1 : 1;
-      if(ra && rb) return b.lastSeenIdx - a.lastSeenIdx;
+      const ta = trusted(a), tb = trusted(b);
+      if(ta !== tb) return ta ? -1 : 1;
+      if(ta && tb) return b.lastSeenIdx - a.lastSeenIdx;
       return b.best.total - a.best.total;
     });
-    const pick = e => e ? Object.assign({}, e.best, {worstTotal: e.worst.total, maxHits: e.maxHits, isReliableMaxer: reliable(e)}) : null;
+    const pick = e => {
+      if(!e) return null;
+      const byStreak = !(e.maxHits >= RELIABLE_MAX_HITS) && e.recentStreak >= RECENT_MAX_STREAK;
+      const trustCount = byStreak ? e.recentStreak : e.maxHits;
+      return Object.assign({}, e.best, {
+        worstTotal: e.worst.total,
+        isReliableMaxer: trusted(e),
+        trustCount, trustByStreak: byStreak
+      });
+    };
     return {best: pick(sorted[0]), alt: pick(sorted[1]), all: recs.slice().sort((a,b)=>b.total-a.total)};
   }
 
@@ -1029,7 +1053,7 @@
       // A combo that has hit the stage's max 3+ times gets a short "x3" badge -
       // that's repeat proof it can max the stage, not just a one-off record.
       const bestReliableBadge = best.isReliableMaxer
-        ? `<span class="reliable-badge" title="Набирала максимум ${best.maxHits} раз(а)">×${best.maxHits}</span>` : '';
+        ? `<span class="reliable-badge" title="${best.trustByStreak ? 'Последние '+best.trustCount+' раза подряд - максимум' : 'Набирала максимум '+best.trustCount+' раз(а)'}">×${best.trustCount}${best.trustByStreak?'*':''}</span>` : '';
       bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total-wrap"><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span>${bestReliableBadge}${bestWorstNote}</span></div>
         <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>`;
     } else {
@@ -1039,7 +1063,7 @@
       const altWorstNote = (alt.worstTotal!=null && alt.worstTotal < alt.total)
         ? ` <span class="worst-inline">(min ${alt.worstTotal})</span>` : '';
       const altReliableBadge = alt.isReliableMaxer
-        ? ` <span class="reliable-badge" title="Набирала максимум ${alt.maxHits} раз(а)">×${alt.maxHits}</span>` : '';
+        ? ` <span class="reliable-badge" title="${alt.trustByStreak ? 'Последние '+alt.trustCount+' раза подряд - максимум' : 'Набирала максимум '+alt.trustCount+' раз(а)'}">×${alt.trustCount}${alt.trustByStreak?'*':''}</span>` : '';
       altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк.${altReliableBadge}${altWorstNote} <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span></div>`;
     } else {
       altHtml = '';
