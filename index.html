@@ -1004,7 +1004,7 @@
       // If this combo has ever scored lower than its best, say so, compactly -
       // RNG, titan upgrades etc. mean the best-known number isn't a guarantee.
       const bestWorstNote = (best.worstTotal!=null && best.worstTotal < best.total)
-        ? `<span class="worst-inline">(мин. ${best.worstTotal})</span>` : '';
+        ? `<span class="worst-inline">(min ${best.worstTotal})</span>` : '';
       bestHtml = `<div class="best-row"><span class="combo">${best.combo}</span><span class="total-wrap"><span class="total" id="${id}_besttotal" data-count="${best.total}">0</span>${bestWorstNote}</span></div>
         <div class="nums-chip">${best.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</div>`;
     } else {
@@ -1012,7 +1012,7 @@
     }
     if(alt && best && alt.combo!==best.combo){
       const altWorstNote = (alt.worstTotal!=null && alt.worstTotal < alt.total)
-        ? ` <span class="worst-inline">(мин. ${alt.worstTotal})</span>` : '';
+        ? ` <span class="worst-inline">(min ${alt.worstTotal})</span>` : '';
       altHtml = `<div class="alt-line">Альтернатива: <b>${alt.combo}</b> - ${alt.total} очк.${altWorstNote} <span class="nums-chip">${alt.nums.map(x=>`<span class="chip">${x}</span>`).join('')}</span></div>`;
     } else {
       altHtml = '';
