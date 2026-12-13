@@ -73,21 +73,22 @@
     45%{ opacity:calc(var(--embers-opacity) * .82); }
     70%{ opacity:calc(var(--embers-opacity) * 1.08); }
   }
-  .bg-sparks{position:fixed; inset:0; z-index:-2; pointer-events:none; overflow:hidden;}
+  .bg-sparks{position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden;}
   .bg-sparks .spark{
     position:absolute; bottom:-6%; left:var(--x,50%);
-    width:var(--size,5px); height:var(--size,5px); border-radius:50%;
-    background:radial-gradient(circle, var(--c,#ffab5e), rgba(255,171,94,0) 72%);
-    opacity:0; filter:blur(.2px);
+    width:var(--size,9px); height:var(--size,9px); border-radius:50%;
+    background:radial-gradient(circle, #fff6df 0%, var(--c,#ffab5e) 38%, rgba(255,140,60,0) 75%);
+    box-shadow:0 0 6px 1px var(--c,#ffab5e), 0 0 14px 4px color-mix(in srgb, var(--c,#ffab5e) 60%, transparent);
+    opacity:0;
     animation:sparkRise var(--dur,11s) linear infinite;
     animation-delay:var(--delay,0s);
   }
   @keyframes sparkRise{
-    0%{ transform:translate(0,0) scale(.5); opacity:0; }
-    10%{ opacity:var(--peak,.85); }
-    48%{ transform:translate(var(--drift,14px),-52vh) scale(1); }
-    85%{ opacity:var(--peak,.85); }
-    100%{ transform:translate(calc(var(--drift,14px) * -1),-102vh) scale(.35); opacity:0; }
+    0%{ transform:translate(0,0) scale(.4); opacity:0; }
+    12%{ opacity:var(--peak,1); }
+    48%{ transform:translate(var(--drift,14px),-52vh) scale(1.15); }
+    80%{ opacity:var(--peak,1); }
+    100%{ transform:translate(calc(var(--drift,14px) * -1),-102vh) scale(.3); opacity:0; }
   }
   body::after{
     content:''; position:fixed; left:50%; top:45%; transform:translate(-50%,-50%); z-index:-1; pointer-events:none;
@@ -309,18 +310,18 @@
 <body>
 <div class="bg-embers" aria-hidden="true"></div>
 <div class="bg-sparks" aria-hidden="true">
-  <span class="spark" style="--x:8%;  --size:4px; --c:#ffab5e; --dur:12.5s; --delay:-1.2s; --drift:18px;  --peak:.8;"></span>
-  <span class="spark" style="--x:17%; --size:3px; --c:#ffd27a; --dur:10.2s; --delay:-5.4s; --drift:-10px; --peak:.9;"></span>
-  <span class="spark" style="--x:26%; --size:5px; --c:#ff8a4c; --dur:14.8s; --delay:-9.1s; --drift:14px;  --peak:.7;"></span>
-  <span class="spark" style="--x:35%; --size:3px; --c:#ff6b4a; --dur:9.6s;  --delay:-2.8s; --drift:-16px; --peak:.85;"></span>
-  <span class="spark" style="--x:44%; --size:4px; --c:#ffd27a; --dur:13.3s; --delay:-6.6s; --drift:12px;  --peak:.75;"></span>
-  <span class="spark" style="--x:53%; --size:3px; --c:#ffab5e; --dur:11.4s; --delay:-3.9s; --drift:-14px; --peak:.9;"></span>
-  <span class="spark" style="--x:61%; --size:5px; --c:#ff8a4c; --dur:15.6s; --delay:-10.7s;--drift:20px;  --peak:.65;"></span>
-  <span class="spark" style="--x:69%; --size:3px; --c:#ff6b4a; --dur:10.8s; --delay:-4.4s; --drift:-12px; --peak:.9;"></span>
-  <span class="spark" style="--x:77%; --size:4px; --c:#ffd27a; --dur:13.9s; --delay:-7.8s; --drift:16px;  --peak:.8;"></span>
-  <span class="spark" style="--x:85%; --size:3px; --c:#ffab5e; --dur:9.9s;  --delay:-1.8s; --drift:-18px; --peak:.85;"></span>
-  <span class="spark" style="--x:92%; --size:5px; --c:#ff8a4c; --dur:14.2s; --delay:-8.3s; --drift:10px;  --peak:.7;"></span>
-  <span class="spark" style="--x:50%; --size:2px; --c:#fff1d6; --dur:16.5s; --delay:-12.1s;--drift:-8px;  --peak:.95;"></span>
+  <span class="spark" style="--x:6%;  --size:10px; --c:#ffab5e; --dur:11s;   --delay:-1.2s; --drift:22px;  --peak:1;"></span>
+  <span class="spark" style="--x:15%; --size:8px;  --c:#ffd27a; --dur:9.4s;  --delay:-5.4s; --drift:-16px; --peak:1;"></span>
+  <span class="spark" style="--x:24%; --size:12px; --c:#ff8a4c; --dur:13.2s; --delay:-9.1s; --drift:18px;  --peak:.95;"></span>
+  <span class="spark" style="--x:33%; --size:8px;  --c:#ff6b4a; --dur:8.6s;  --delay:-2.8s; --drift:-20px; --peak:1;"></span>
+  <span class="spark" style="--x:42%; --size:10px; --c:#ffd27a; --dur:12.1s; --delay:-6.6s; --drift:16px;  --peak:.95;"></span>
+  <span class="spark" style="--x:51%; --size:8px;  --c:#ffab5e; --dur:10.2s; --delay:-3.9s; --drift:-18px; --peak:1;"></span>
+  <span class="spark" style="--x:60%; --size:12px; --c:#ff8a4c; --dur:14s;   --delay:-10.7s;--drift:24px;  --peak:.9;"></span>
+  <span class="spark" style="--x:68%; --size:8px;  --c:#ff6b4a; --dur:9.6s;  --delay:-4.4s; --drift:-14px; --peak:1;"></span>
+  <span class="spark" style="--x:76%; --size:10px; --c:#ffd27a; --dur:12.6s; --delay:-7.8s; --drift:20px;  --peak:.95;"></span>
+  <span class="spark" style="--x:84%; --size:8px;  --c:#ffab5e; --dur:8.9s;  --delay:-1.8s; --drift:-22px; --peak:1;"></span>
+  <span class="spark" style="--x:92%; --size:12px; --c:#ff8a4c; --dur:12.8s; --delay:-8.3s; --drift:12px;  --peak:.9;"></span>
+  <span class="spark" style="--x:50%; --size:6px;  --c:#fff1d6; --dur:15s;   --delay:-12.1s;--drift:-10px; --peak:1;"></span>
 </div>
 <div class="viz-root" id="app">
   <div class="corner-actions">
