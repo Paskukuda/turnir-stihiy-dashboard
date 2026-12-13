@@ -99,11 +99,17 @@
   }
   .toolbar{display:flex; flex-wrap:wrap; justify-content:center; gap:10px; align-items:flex-end; margin-bottom:10px; position:sticky; top:0; background:transparent; padding:10px 0; z-index:5;}
   .seg{display:flex; border:1px solid var(--border); border-radius:var(--r-md); overflow:hidden; position:relative;}
-  .seg button{position:relative; z-index:1; border:none; background:color-mix(in srgb, var(--surface-1) 55%, transparent); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15); color:var(--text-primary); padding:7px 12px; font-size:13px; cursor:pointer; border-right:1px solid var(--border); display:flex; align-items:center; gap:5px; transition:color var(--m-in) var(--ease);}
+  .seg button{position:relative; z-index:1; border:none; background:color-mix(in srgb, var(--surface-1) 55%, transparent); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15); color:var(--text-primary); padding:7px 12px; font-size:13px; cursor:pointer; border-right:1px solid var(--border); display:flex; align-items:center; gap:5px; transition:color var(--m-in) var(--ease), transform var(--m-press) var(--ease), box-shadow var(--m-in) var(--ease);}
   .seg button:last-child{border-right:none;}
-  .seg button:hover:not(.active){background:var(--chip);}
-  .seg button.active{background:transparent; color:#fff; font-weight:600;}
+  .seg button:hover:not(.active){background:var(--chip); transform:scale(1.07); z-index:2;}
+  .seg button:active:not(.active){transform:scale(.96);}
+  .seg button.active{background:transparent; color:#fff; font-weight:600; box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 18px 5px color-mix(in srgb, var(--accent) 80%, transparent); animation:segGlow 2.2s var(--ease) infinite;}
+  .seg button.active:hover{transform:scale(1.05); z-index:2;}
   .seg button.active .dot{box-shadow:0 0 0 2px rgba(255,255,255,.6);}
+  @keyframes segGlow{
+    0%,100%{box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 18px 5px color-mix(in srgb, var(--accent) 70%, transparent);}
+    50%{box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 90%, transparent), 0 0 26px 9px color-mix(in srgb, var(--accent) 95%, transparent);}
+  }
   .seg .pill, .tabs .pill{position:absolute; z-index:0; top:0; background:var(--accent); opacity:0;
     box-shadow:0 2px 10px color-mix(in srgb, var(--accent) 45%, transparent);
     transition:left var(--m-in) var(--ease), width var(--m-in) var(--ease), opacity var(--m-out) var(--ease);}
@@ -123,10 +129,11 @@
   .vis-toggle input{cursor:pointer;}
   .tabs{display:flex; gap:9px; margin:4px 0 18px; flex-wrap:wrap; justify-content:center; position:relative;}
   .tabs button{position:relative; z-index:1; border:1px solid color-mix(in srgb, var(--text-primary) 22%, transparent); background:color-mix(in srgb, var(--surface-1) 55%, transparent); backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15); color:var(--text-secondary); padding:8px 14px; border-radius:999px; font-size:13px; cursor:pointer;
-    transition:background var(--m-in) var(--ease), color var(--m-in) var(--ease), border-color var(--m-in) var(--ease), transform var(--m-press) var(--ease);}
-  .tabs button:hover:not(.active){background:var(--chip); color:var(--text-primary);}
-  .tabs button.active{background:transparent; color:#fff; border-color:transparent; font-weight:600;}
-  .tabs button:active{transform:scale(.97);}
+    transition:background var(--m-in) var(--ease), color var(--m-in) var(--ease), border-color var(--m-in) var(--ease), transform var(--m-press) var(--ease), box-shadow var(--m-in) var(--ease);}
+  .tabs button:hover:not(.active){background:var(--chip); color:var(--text-primary); transform:scale(1.07); z-index:2;}
+  .tabs button.active{background:transparent; color:#fff; border-color:transparent; font-weight:600; box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 75%, transparent), 0 0 18px 5px color-mix(in srgb, var(--accent) 80%, transparent); animation:segGlow 2.2s var(--ease) infinite;}
+  .tabs button.active:hover{transform:scale(1.05); z-index:2;}
+  .tabs button:active{transform:scale(.96);}
   .tabs .pill{border-radius:999px;}
   .panel{display:none;}
   .panel.active{display:block;}
@@ -141,8 +148,9 @@
   @keyframes cardIn{ from{opacity:0; transform:translateY(10px) scale(.985);} to{opacity:1; transform:none;} }
   @keyframes fadeIn{ from{opacity:0;} to{opacity:1;} }
   @media (prefers-reduced-motion: reduce){
-    .card, .acc-head{animation:none !important;}
-    .seg .pill, .tabs .pill, .total[data-count]{transition:none !important;}
+    .card, .acc-head, .seg button.active, .tabs button.active{animation:none !important;}
+    .seg .pill, .tabs .pill, .total[data-count], .seg button, .tabs button{transition:none !important;}
+    .seg button:hover, .tabs button:hover, .seg button:active, .tabs button:active{transform:none !important;}
   }
   .card h3{margin:0 0 12px; font-size:13px; color:var(--text-secondary); font-weight:700; text-transform:uppercase; letter-spacing:.05em;}
   .best-row{display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:6px;}
