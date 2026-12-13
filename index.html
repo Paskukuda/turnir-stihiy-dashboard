@@ -713,7 +713,23 @@
     return map[tourneyNow().getUTCDay()] || 'ПН';
   }
 
-  let state = { wk:'A', day: currentDayKey(), acc: accounts.length ? accounts[0].id : null };
+  // The in-game A/B/C week cycle resets along with the daily ~02:00 UTC reset: a new
+  // tournament week (and the next letter in the A->B->C->A cycle) starts every Monday
+  // at that reset. WEEK_ANCHOR_MONDAY_UTC is a Monday known to start week 'B' (confirmed
+  // by the player); every other Monday's week letter is computed relative to it.
+  const WEEK_CYCLE = ['B','C','A']; // index 0 = the week starting on the anchor Monday
+  const WEEK_ANCHOR_MONDAY_UTC = Date.UTC(2026,11,14); // 2026-12-14, Monday -> week B
+  function currentWeekKey(){
+    const t = tourneyNow();
+    const jsDay = t.getUTCDay();
+    const mondayOffset = jsDay===0 ? -6 : 1-jsDay;
+    const monday = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() + mondayOffset);
+    const diffWeeks = Math.floor(Math.round((monday - WEEK_ANCHOR_MONDAY_UTC) / 86400000) / 7);
+    const idx = ((diffWeeks % 3) + 3) % 3;
+    return WEEK_CYCLE[idx];
+  }
+
+  let state = { wk: currentWeekKey(), day: currentDayKey(), acc: accounts.length ? accounts[0].id : null };
   let editingId = null; // row currently being edited, in either history or quality table
 
   function accById(id){ return accounts.find(a=>a.id===id); }
