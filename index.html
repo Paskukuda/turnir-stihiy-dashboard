@@ -492,8 +492,32 @@
       if(!res.ok) throw new Error('http '+res.status);
       setSyncStatus('ok', '☁ сохранено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
     }catch(e){
-      setSyncStatus('error', '⚠ только локально (нет связи с сервером)');
+      // The save didn't reach the server - a one-off failure here used to mean
+      // this change (eg. a brand-new account) just stayed unsynced forever,
+      // and the very next page load could silently erase it (see the merge
+      // guard in pullStateFromServer below). Keep trying in the background so
+      // a transient blip resolves itself without the person having to notice
+      // or redo anything.
+      if(accId) pendingEditAcc = accId; // put it back so the retry still proves ownership
+      setSyncStatus('error', '⚠ только локально (нет связи с сервером, повторю попытку)');
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(pushStateToServer, 8000);
     }
+  }
+  // A pull overwrites local data with whatever the server has. That's correct
+  // for everything this device has already synced, but if this exact device
+  // created something (an account, a saved score) and the push for it hasn't
+  // reached the server yet - still queued, mid-retry, or failed outright -
+  // a pull in that window used to wipe the local-only copy for good, because
+  // the server doesn't know about it yet. Keep anything this device owns
+  // (proven by holding its edit key in myKeys) that the server doesn't have,
+  // and let the next sync push it up properly instead of discarding it.
+  function keepLocalOnlyOwned(serverArr, localArr, ownerId){
+    if(!Array.isArray(serverArr)) return {merged: localArr, kept:false};
+    if(!Array.isArray(localArr)) return {merged: serverArr, kept:false};
+    const serverIds = new Set(serverArr.map(x=>x && x.id));
+    const localOnly = localArr.filter(x=>x && !serverIds.has(x.id) && myKeys.hasOwnProperty(ownerId(x)));
+    return {merged: localOnly.length ? serverArr.concat(localOnly) : serverArr, kept: localOnly.length>0};
   }
   async function pullStateFromServer(){
     setSyncStatus('syncing', '☁ загрузка…');
@@ -501,9 +525,18 @@
       const res = await fetch(API_BASE + '/state', {headers:{'X-Api-Key': API_KEY}});
       if(!res.ok) throw new Error('http '+res.status);
       const data = await res.json();
+      let needsResync = false;
       if(data && typeof data==='object'){
-        if(Array.isArray(data.userRecords)){ userRecords = data.userRecords; saveJSONLocalOnly(LS_KEY, userRecords); }
-        if(Array.isArray(data.accounts)){ accounts = data.accounts; saveJSONLocalOnly(ACC_KEY, accounts); }
+        if(Array.isArray(data.accounts)){
+          const r = keepLocalOnlyOwned(data.accounts, accounts, a=>a.id);
+          accounts = r.merged; saveJSONLocalOnly(ACC_KEY, accounts);
+          needsResync = needsResync || r.kept;
+        }
+        if(Array.isArray(data.userRecords)){
+          const r = keepLocalOnlyOwned(data.userRecords, userRecords, rec=>rec.acc);
+          userRecords = r.merged; saveJSONLocalOnly(LS_KEY, userRecords);
+          needsResync = needsResync || r.kept;
+        }
         if(data.overrides && typeof data.overrides==='object'){ overrides = data.overrides; saveJSONLocalOnly(OV_KEY, overrides); }
         if(data.abilities){ abilities = data.abilities; saveJSONLocalOnly(ABIL_KEY, abilities); }
         if(data.theme){ theme = data.theme; saveJSONLocalOnly(THEME_KEY, theme); applyTheme(theme); }
@@ -511,6 +544,7 @@
         renderAccPanel();
       }
       setSyncStatus('ok', '☁ синхронизировано '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));
+      if(needsResync) scheduleSync(); // push the locally-owned items the server didn't have yet
     }catch(e){
       setSyncStatus('error', '⚠ не удалось связаться с сервером - показаны локальные данные');
     }
